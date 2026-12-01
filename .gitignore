@@ -72,3 +72,9 @@ crashlytics-build.properties
 # Temporary auto-generated Android Assets
 [Aa]ssets/[Ss]treamingAssets/aa.meta
 [Aa]ssets/[Ss]treamingAssets/aa/*
+
+# External raw asset library (6.1 GB, includes >100 MB archives/GLBs and unverified packs; keep documentation tracked)
+TheEndlessHallway_AssetLibrary/*
+!TheEndlessHallway_AssetLibrary/11_Documentation/
+TestResults.xml
+
