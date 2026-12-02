@@ -77,4 +77,5 @@ crashlytics-build.properties
 TheEndlessHallway_AssetLibrary/*
 !TheEndlessHallway_AssetLibrary/11_Documentation/
 TestResults.xml
+Backups/
 

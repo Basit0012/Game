@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e3267f3dda022934cb58ded921737be1, type: 3}
+  m_Name: LightingHorrorConfig_Default
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Lighting.LightingHorrorConfig
+  subtleDreadMin: 20
+  elevatedDreadMin: 40
+  highDreadMin: 65
+  criticalDreadMin: 85
+  dreadBlendSpeed: 2
+  calmIntensityScale: 1
+  subtleIntensityScale: 0.94
+  elevatedIntensityScale: 0.84
+  highIntensityScale: 0.72
+  criticalIntensityScale: 0.62
+  warmBaselineTint: {r: 1, g: 0.96, b: 0.89, a: 1}
+  sicklyDreadTint: {r: 0.84, g: 0.9, b: 0.86, a: 1}
+  loweredColdTint: {r: 0.76, g: 0.86, b: 0.96, a: 1}
+  calmAmbientScale: 1
+  criticalAmbientScale: 0.58
+  calmFogDensity: 0.026
+  highDreadFogDensity: 0.044
+  lobbyBaselineScale: 1
+  elevatorLobbyBaselineScale: 0.95
+  corridorBaselineScale: 0.92
+  roomsBaselineScale: 0.9
+  stairwellBaselineScale: 0.88
+  atticBaselineScale: 0.84
+  minGlobalFlickerCooldownSeconds: 6
+  perLightFlickerCooldownSeconds: 10
+  ambientInstabilityMinInterval: 9
+  ambientInstabilityMaxInterval: 18
+  ambientInstabilityMinDread: 32
+  subtleInstabilityDuration: 2.2
+  subtleInstabilityMinLevel: 0.78
+  shortIrregularDuration: 1.6
+  shortIrregularMinLevel: 0.14
+  gradualDimmingDuration: 4.5
+  gradualDimmingMinLevel: 0.22
+  suddenBlackoutHoldDuration: 3.2
+  slowRecoveryDuration: 3.6
+  flickerStepMinSeconds: 0.045
+  flickerStepMaxSeconds: 0.16
+  localizedDarknessDefaultRadius: 9.5
+  localizedDarknessDefaultDuration: 5.5
+  localizedDarknessIntensityFloor: 0.08
+  blackoutCooldownSeconds: 18
+  blackoutDefaultDuration: 4.5
+  blackoutRecoverySeconds: 3.2
+  blackoutPlayerFillScale: 0.14
+  blackoutPostExposureDrop: -2.65
+  blackoutFogDensity: 0.078
+  observerLightDimRadius: 11
+  watchingCorridorDimMultiplier: 0.72
+  loweredCorridorDimMultiplier: 0.56
+  vanishPulseDropMultiplier: 0.2
+  vanishPulseDurationSeconds: 0.65
+  observerChaseFlickerInterval: 1.4
+  observerVanishCooldownSeconds: 1.2
+  fluorescentBaselineEmission: {r: 1.1, g: 0.96, b: 0.62, a: 1}
+  fluorescentBlackoutEmissionScale: 0.02

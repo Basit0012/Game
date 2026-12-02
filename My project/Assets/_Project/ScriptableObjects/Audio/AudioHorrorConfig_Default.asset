@@ -1,0 +1,153 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28f92e599ac7ab443a61bafe945e0fe3, type: 3}
+  m_Name: AudioHorrorConfig_Default
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Audio.AudioHorrorConfig
+  masterVolume: 0.85
+  ambienceBaseVolume: 0.22
+  ambienceMaxDreadVolume: 0.48
+  ventilationHumVolume: 0.14
+  roomZoneVolume: 0.18
+  creakVolume: 0.34
+  elevatorSubtleVolume: 0.24
+  breathingStartDread: 20
+  breathingMinVolume: 0.08
+  breathingMaxVolume: 0.42
+  breathingMinIntervalSeconds: 1.6
+  breathingMaxIntervalSeconds: 4.2
+  heartbeatSlowDread: 30
+  heartbeatFastDread: 65
+  heartbeatMinVolume: 0.12
+  heartbeatMaxVolume: 0.52
+  heartbeatMinIntervalSeconds: 0.65
+  heartbeatMaxIntervalSeconds: 1.55
+  behindBreathingMinDread: 45
+  behindBreathingVolume: 0.38
+  behindBreathingCooldownSeconds: 18
+  behindBreathingDistanceMeters: 1.35
+  psychologicalCueVolume: 0.4
+  stingerVolume: 0.65
+  observerAudioVolume: 0.55
+  creakMinIntervalSeconds: 11
+  creakMaxIntervalSeconds: 22
+  psychologicalCueMinIntervalSeconds: 14
+  psychologicalCueMaxIntervalSeconds: 26
+  elevatorSubtleIntervalSeconds: 16
+  silenceFadeSeconds: 0.08
+  reversedAnomalyPitch: -0.82
+  distortedPitchRange: {x: 0.68, y: 0.88}
+  positionalSpatialBlend: 1
+  spatialMinDistance: 1.6
+  spatialMaxDistance: 26
+  spatialRolloffMode: 0
+  hotelAmbienceLoops:
+  - {fileID: 8300000, guid: f8d0117ccd8321e4c9944f58bdd499c7, type: 3}
+  - {fileID: 8300000, guid: 4a3abbf9efd5fd94da4c5e9e7db948d8, type: 3}
+  ventilationHumLoops:
+  - {fileID: 8300000, guid: 2d4b11524c65d244f9910513de15dd79, type: 3}
+  - {fileID: 8300000, guid: c586b825f69e2f74aa5465a1d44d247e, type: 3}
+  - {fileID: 8300000, guid: c66b90903106d7d4ea679a96ae57c59c, type: 3}
+  creakAndGroanClips:
+  - {fileID: 8300000, guid: d089f89e152f1804fabb3e0878895087, type: 3}
+  - {fileID: 8300000, guid: 8a72cafff6f8b9b409634a100297cf1f, type: 3}
+  - {fileID: 8300000, guid: 4fc7bf5f465218346af8b6c19360ed99, type: 3}
+  - {fileID: 8300000, guid: 2bdd4aa89c297b14190d95d429cb5fec, type: 3}
+  - {fileID: 8300000, guid: 42aba1eab93b9d342993ca3edf0016da, type: 3}
+  lobbyZoneLoops:
+  - {fileID: 8300000, guid: 23b289c6d32bf9640a39b37a901e5fd6, type: 3}
+  - {fileID: 8300000, guid: 4a3abbf9efd5fd94da4c5e9e7db948d8, type: 3}
+  corridorZoneLoops:
+  - {fileID: 8300000, guid: cabd7e0f720607844aae6445a8f59b02, type: 3}
+  - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}
+  roomZoneLoops:
+  - {fileID: 8300000, guid: a3458afb79c908440bff233fdf0628aa, type: 3}
+  - {fileID: 8300000, guid: 23b289c6d32bf9640a39b37a901e5fd6, type: 3}
+  atticZoneLoops:
+  - {fileID: 8300000, guid: 57da1375fc4051d48a8c1b10f8caaca7, type: 3}
+  - {fileID: 8300000, guid: e20de9d525605b742a88cb21bd3486aa, type: 3}
+  elevatorSubtleClips:
+  - {fileID: 8300000, guid: 2fe54c7af4a67e24bb9ae439cfc5e1ac, type: 3}
+  - {fileID: 8300000, guid: 2401e5354420273489d276f5f57a43ed, type: 3}
+  - {fileID: 8300000, guid: 658f8d80617de314cb11456547ac61c6, type: 3}
+  playerBreathingSlowClips:
+  - {fileID: 8300000, guid: 74fb2627540d38a4eb2605c1a72dfe8b, type: 3}
+  - {fileID: 8300000, guid: 64574fda9e258684890cc16184c56feb, type: 3}
+  playerBreathingPanickedClips:
+  - {fileID: 8300000, guid: bd9a01c6a462ac24eb62fcb7c0ae8a20, type: 3}
+  - {fileID: 8300000, guid: 756045aaa9cde2344809c32c19de8ab4, type: 3}
+  - {fileID: 8300000, guid: 4688512a96efaf64d9418e9caf2f8e0f, type: 3}
+  behindPlayerBreathingClips:
+  - {fileID: 8300000, guid: 64574fda9e258684890cc16184c56feb, type: 3}
+  - {fileID: 8300000, guid: 74fb2627540d38a4eb2605c1a72dfe8b, type: 3}
+  - {fileID: 8300000, guid: 495108ba3299a40488d86227521811c5, type: 3}
+  heartbeatSlowClips:
+  - {fileID: 8300000, guid: 3809838c63a7ab44eb3f3a58b4517627, type: 3}
+  - {fileID: 8300000, guid: 4cd2ab27d5940dd48b65069978553393, type: 3}
+  heartbeatFastClips:
+  - {fileID: 8300000, guid: 3c9bf1899c0342c44853f8136618de7e, type: 3}
+  - {fileID: 8300000, guid: 7dc543e6dd22b9f408c10c50d041cba3, type: 3}
+  whisperClips:
+  - {fileID: 8300000, guid: 495108ba3299a40488d86227521811c5, type: 3}
+  - {fileID: 8300000, guid: 4383832a767e0bd48aedec46893fc350, type: 3}
+  - {fileID: 8300000, guid: 096c8cf5da772484a85e8f7135df83f1, type: 3}
+  - {fileID: 8300000, guid: 730f210fb4f888f429f45d6668d4cfbb, type: 3}
+  - {fileID: 8300000, guid: 4038d7b3e4f4d3d41a8735a7af88ef47, type: 3}
+  unexplainedFootstepClips:
+  - {fileID: 8300000, guid: d8679b3a9b0d12649841ff891e00fee1, type: 3}
+  - {fileID: 8300000, guid: ded1a38a8ff75ae45a43a208b2709d82, type: 3}
+  - {fileID: 8300000, guid: b334606d9676d204fbeb8c5446c434c8, type: 3}
+  - {fileID: 8300000, guid: 05c0f5907b7c4f34eb051ad2ce103d88, type: 3}
+  emptyRoomSoundClips:
+  - {fileID: 8300000, guid: d089f89e152f1804fabb3e0878895087, type: 3}
+  - {fileID: 8300000, guid: 389bcdf9149c1bb40932850f5cf1d992, type: 3}
+  - {fileID: 8300000, guid: 1b7d884a6e9a5e34a9d07abece662b13, type: 3}
+  - {fileID: 8300000, guid: 143dad233c3c06b46b9bcf005fb96dfe, type: 3}
+  anomalyDistortedClips:
+  - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}
+  - {fileID: 8300000, guid: 300f4f96e90a5514e86feec18c5cd494, type: 3}
+  - {fileID: 8300000, guid: 40320766a73c8744c951b2d130942e68, type: 3}
+  audioStingerClips:
+  - {fileID: 8300000, guid: 02b2963a0e0664c4a85c455f478b8117, type: 3}
+  - {fileID: 8300000, guid: aa8dddf54365a54468aed16133519746, type: 3}
+  - {fileID: 8300000, guid: 096c8cf5da772484a85e8f7135df83f1, type: 3}
+  blackoutStingerClips:
+  - {fileID: 8300000, guid: 5b1014ff4bd342445aa4b9b5acab47c9, type: 3}
+  - {fileID: 8300000, guid: 2a8661dba0c496a4c9b61cd6b94fe6d7, type: 3}
+  foldHallwayClips:
+  - {fileID: 8300000, guid: 0cdfc20d5e75c9b43bb90c118fe9bbe4, type: 3}
+  - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}
+  observerFootstepClips:
+  - {fileID: 8300000, guid: 56224ddbc4fedc44d87cca763d9e0ee3, type: 3}
+  - {fileID: 8300000, guid: 0062fb28673fe524f9e2d7161cb949fe, type: 3}
+  - {fileID: 8300000, guid: 65700cf70f333f9469e590cf09ceffa9, type: 3}
+  observerClothClips:
+  - {fileID: 8300000, guid: 61c8f39277f42a34d80b14e97cae8915, type: 3}
+  - {fileID: 8300000, guid: bd98356afced8ed49952e64628054ea8, type: 3}
+  - {fileID: 8300000, guid: 366fe573215acf24aac453bb6d216fe9, type: 3}
+  observerPageTurnClips:
+  - {fileID: 8300000, guid: 264fcf8055ba8434191e4565e9d1f495, type: 3}
+  - {fileID: 8300000, guid: d3be55273c0c9f2409f31bbd09d2ea4d, type: 3}
+  - {fileID: 8300000, guid: 273f73a4de18b0844b807d9f92e34c5e, type: 3}
+  - {fileID: 8300000, guid: 0a23869e5ad40b045badb6c926637021, type: 3}
+  - {fileID: 8300000, guid: bc63b012dd12ba843a6ffb5e19329b76, type: 3}
+  observerWatchClips:
+  - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}
+  - {fileID: 8300000, guid: 4383832a767e0bd48aedec46893fc350, type: 3}
+  observerStalkClips:
+  - {fileID: 8300000, guid: 64574fda9e258684890cc16184c56feb, type: 3}
+  - {fileID: 8300000, guid: 74fb2627540d38a4eb2605c1a72dfe8b, type: 3}
+  observerChaseClips:
+  - {fileID: 8300000, guid: 3c9bf1899c0342c44853f8136618de7e, type: 3}
+  - {fileID: 8300000, guid: a6acc6385a3506e46bdd0be611ada954, type: 3}
+  observerVanishClips:
+  - {fileID: 8300000, guid: 42aba1eab93b9d342993ca3edf0016da, type: 3}
+  - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}

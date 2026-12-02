@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c2eab8569bb46040a1900c25a0b858f, type: 3}
+  m_Name: CameraHorrorConfig_Default
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Lighting.CameraHorrorConfig
+  baseBreathingFrequencyHz: 0.24
+  highDreadBreathingFrequencyHz: 0.56
+  baseBreathingVerticalMeters: 0.0045
+  highDreadBreathingVerticalMeters: 0.011
+  baseBreathingPitchDegrees: 0.16
+  highDreadBreathingPitchDegrees: 0.42
+  walkRollAmplitudeDegrees: 0.22
+  sprintRollAmplitudeDegrees: 0.52
+  walkRollFrequencyHz: 1.65
+  sprintRollFrequencyHz: 2.45
+  dreadInstabilityThreshold: 50
+  maxMicroJitterPositionMeters: 0.004
+  maxMicroJitterRotationDegrees: 0.36
+  maxImpactFovDelta: -2.2
+  maxImpactTiltDegrees: 1.45
+  maxImpactOffsetMeters: 0.014
+  impactRecoverySpeed: 4.5
+  maxSustainedDreadFovCompression: -2.8
+  fovRecoverySpeed: 3.2
+  baselineVignetteIntensity: 0.26
+  maxDreadVignetteIntensity: 0.46
+  baselineFilmGrainIntensity: 0.2
+  maxDreadFilmGrainIntensity: 0.44
+  baselineChromaticAberration: 0.025
+  maxDreadChromaticAberration: 0.19
+  baselinePostExposure: 0.28
+  maxDreadExposureDrop: -0.32
+  baselineSaturation: -14
+  maxDreadSaturation: -32
+  maxDreadLensDistortion: -0.075
+  postProcessBlendSpeed: 2.5

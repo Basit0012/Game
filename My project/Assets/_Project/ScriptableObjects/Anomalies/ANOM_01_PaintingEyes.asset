@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5a9c4f1f454e65429142295aa696686, type: 3}
+  m_Name: ANOM_01_PaintingEyes
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Anomalies.AnomalyDefinition
+  anomalyId: 1
+  uniqueCode: ANOM_01
+  devDisplayName: Painting Eyes
+  documentationDescription: The woman in the corridor painting tracks the player
+    camera with subtle eye movement.
+  difficulty: 0
+  minLoop: 1
+  maxLoop: 8
+  spawnWeight: 1.15
+  cooldownLoops: 2
+  isMajorNarrativeAnomaly: 0
+  requiresCorridorEntry: 1
+  correctDecision: 2
+  failureConsequenceTier: 0
+  incompatibleAnomalies: 0200000003000000
