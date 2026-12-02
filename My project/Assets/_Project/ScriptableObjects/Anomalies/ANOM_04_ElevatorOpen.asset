@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5a9c4f1f454e65429142295aa696686, type: 3}
+  m_Name: ANOM_04_ElevatorOpen
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Anomalies.AnomalyDefinition
+  anomalyId: 4
+  uniqueCode: ANOM_04
+  devDisplayName: Elevator Open
+  documentationDescription: Vintage elevator sliding gates stand unexpectedly open
+    in the elevator lobby.
+  difficulty: 0
+  minLoop: 1
+  maxLoop: 8
+  spawnWeight: 1.05
+  cooldownLoops: 2
+  isMajorNarrativeAnomaly: 0
+  requiresCorridorEntry: 0
+  correctDecision: 2
+  failureConsequenceTier: 0
+  incompatibleAnomalies: 05000000

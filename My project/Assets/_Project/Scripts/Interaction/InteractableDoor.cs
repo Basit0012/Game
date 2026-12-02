@@ -23,6 +23,18 @@ namespace EndlessHallway.Interaction
         public string PromptText => _isOpen ? $"Close {doorLabel}" : $"Open {doorLabel}";
         public bool IsOpen => _isOpen;
 
+        public void SetOpenState(bool open, bool immediate = false)
+        {
+            _isOpen = open;
+            if (immediate && hingePivot != null)
+            {
+                float targetY = _isOpen ? _closedY + openAngle : _closedY;
+                _currentY = targetY;
+                Vector3 e = hingePivot.localEulerAngles;
+                hingePivot.localEulerAngles = new Vector3(e.x, _currentY, e.z);
+            }
+        }
+
         private void Awake()
         {
             _audioSource = GetComponent<AudioSource>();

@@ -68,13 +68,29 @@ namespace EndlessHallway.Tests.PlayMode
             Assert.That(cc, Is.Not.Null, "CharacterController must be present.");
             Assert.That(player.transform.position.z, Is.LessThan(-10f), "Player should spawn in hotel entrance.");
 
-            // 1. Test Elevator Interaction
+            // 1. Test Elevator Interaction & Physical Cabin Entry/Exit
             var elevator = Object.FindAnyObjectByType<InteractableElevator>();
             Assert.That(elevator, Is.Not.Null, "InteractableElevator must exist.");
             Assert.That(elevator.IsOpen, Is.False);
             elevator.Interact();
-            yield return new WaitForSeconds(0.5f);
+            yield return new WaitForSeconds(1.2f);
             Assert.That(elevator.IsOpen, Is.True, "Elevator gate should open on Interact().");
+
+            cc.enabled = false;
+            player.transform.position = new Vector3(-4.8f, 0.1f, -1.0f);
+            cc.enabled = true;
+            for (int step = 0; step < 30; step++)
+            {
+                cc.Move(new Vector3(-0.08f, -0.05f, 0f));
+                yield return null;
+            }
+            Assert.That(player.transform.position.x, Is.LessThan(-6.6f), "Player must physically enter opened elevator cabin.");
+            for (int step = 0; step < 25; step++)
+            {
+                cc.Move(new Vector3(0.08f, -0.05f, 0f));
+                yield return null;
+            }
+            Assert.That(player.transform.position.x, Is.GreaterThan(-5.4f), "Player must physically exit elevator cabin back into lobby.");
 
             // 2. Traverse 60m corridor with CharacterController.Move steps
             cc.enabled = false;
@@ -97,7 +113,7 @@ namespace EndlessHallway.Tests.PlayMode
                 d.Interact();
                 Assert.That(d.IsOpen, Is.True, $"Door {d.name} should open on Interact().");
             }
-            yield return new WaitForSeconds(0.35f);
+            yield return new WaitForSeconds(0.9f);
 
             string[] roomNames = { "Room_210", "Room_212", "Room_214", "Room_216" };
             foreach (string rName in roomNames)
@@ -109,6 +125,23 @@ namespace EndlessHallway.Tests.PlayMode
                 Assert.That(hit.collider.GetComponentInParent<FootstepSurface>(), Is.Not.Null, $"{rName} floor must have FootstepSurface.");
             }
 
+            // Verify player can physically walk through open Room 210 doorway into Room 210
+            cc.enabled = false;
+            player.transform.position = new Vector3(1.2f, 0.1f, 17.0f);
+            cc.enabled = true;
+            for (int step = 0; step < 25; step++)
+            {
+                cc.Move(new Vector3(0.1f, -0.05f, 0f));
+                yield return null;
+            }
+            Assert.That(player.transform.position.x, Is.GreaterThan(3.0f), "Player must walk freely into open Room 210.");
+
+            // Verify interior world enclosure (up/left/right raycasts in Reception, Corridor End, Staircase, Attic hit walls/roofs)
+            Assert.That(Physics.Raycast(new Vector3(0f, 1.5f, 61.5f), Vector3.up, 12f), Is.True, "Corridor-staircase ceiling transition must be enclosed.");
+            Assert.That(Physics.Raycast(new Vector3(0f, 5.2f, 75.2f), Vector3.up, 12f), Is.True, "Attic roof must be enclosed.");
+            Assert.That(Physics.Raycast(new Vector3(0f, 5.2f, 75.2f), Vector3.forward, 12f), Is.True, "Attic north gable wall must be enclosed.");
+            Assert.That(Physics.Raycast(new Vector3(0f, 7.2f, 75.2f), Vector3.back, 12f), Is.True, "Attic south gable header must be enclosed.");
+
             // 4. Verify 16-Step Staircase and Walk Up to Attic
             GameObject stairs = GameObject.Find("Staircase_16Steps");
             Assert.That(stairs, Is.Not.Null, "Staircase_16Steps must exist.");
@@ -116,6 +149,13 @@ namespace EndlessHallway.Tests.PlayMode
             {
                 Assert.That(stairs.transform.Find($"Step_{i:00}"), Is.Not.Null, $"Step_{i:00} missing.");
             }
+
+            // Phase 6 seals the attic until Loop 8 is cleared. Unlock the earned access path
+            // first so this smoke test keeps verifying the physical sixteen-step traversal.
+            var finale = Object.FindFirstObjectByType<EndlessHallway.Finale.FinaleManager>();
+            Assert.That(finale, Is.Not.Null, "FinaleManager must exist for the earned attic gate.");
+            finale.UnlockAtticSequence();
+            yield return null;
 
             cc.enabled = false;
             player.transform.position = new Vector3(0f, 0.15f, 61.5f);
