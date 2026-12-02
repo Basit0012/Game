@@ -3,7 +3,17 @@ guid: fbe16d6e215f4e84f8808e0a52a82fb1
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PH_wooden_crate_02_2k
+    second: {fileID: 2100000, guid: 9d1f5accb2ddb504c81df543e7cf7efa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: wooden_crate_02
+    second: {fileID: 2100000, guid: 9d1f5accb2ddb504c81df543e7cf7efa, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -46,7 +56,7 @@ ModelImporter:
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
-    generateSecondaryUV: 0
+    generateSecondaryUV: 1
     useFileUnits: 1
     keepQuads: 0
     weldVertices: 1
