@@ -1,4 +1,5 @@
 using EndlessHallway.Anomalies;
+using EndlessHallway.Cinematics;
 using EndlessHallway.Interaction;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -64,10 +65,36 @@ namespace EndlessHallway.Player
 
         private void Update()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (CinematicIntroDirector.IsAnyIntroPlaying
+                || MainMenuController.IsAnyMenuOpen
+                || Time.unscaledTime < CinematicIntroDirector.SuppressPauseUntilRealtime)
+            {
+                return;
+            }
+
+            if (WasEscapePressedThisFrame())
             {
                 TogglePause();
             }
+        }
+
+        private static bool WasEscapePressedThisFrame()
+        {
+            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            var keyboards = InputSystem.devices;
+            for (int i = 0; i < keyboards.Count; i++)
+            {
+                if (keyboards[i] is Keyboard kb && kb.escapeKey.wasPressedThisFrame)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void TogglePause()
@@ -151,6 +178,19 @@ namespace EndlessHallway.Player
             loopManager?.StartNewGame(true);
         }
 
+        public void RestartNewGameWithIntro()
+        {
+            Resume();
+            CinematicIntroDirector intro = FindFirstObjectByType<CinematicIntroDirector>();
+            if (intro != null)
+            {
+                intro.Play();
+                return;
+            }
+
+            loopManager?.StartNewGame(true);
+        }
+
         private void BindSceneReferences()
         {
             if (playerController == null) playerController = FindFirstObjectByType<FirstPersonController>();
@@ -170,7 +210,7 @@ namespace EndlessHallway.Player
             GUI.Box(new Rect(0f, 0f, Screen.width, Screen.height), GUIContent.none, _backdropStyle);
 
             float width = Mathf.Min(420f, Screen.width - 32f);
-            float height = 310f;
+            float height = 350f;
             Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             GUI.Box(panel, GUIContent.none, _panelStyle);
@@ -192,9 +232,16 @@ namespace EndlessHallway.Player
 
             GUILayout.Space(8f);
 
-            if (GUILayout.Button("Restart Loop 1", _buttonStyle, GUILayout.Height(36f)))
+            if (GUILayout.Button("Restart Loop 1", _buttonStyle, GUILayout.Height(34f)))
             {
                 RestartLoopOne();
+            }
+
+            GUILayout.Space(8f);
+
+            if (GUILayout.Button("New Game (Replay Intro)", _buttonStyle, GUILayout.Height(34f)))
+            {
+                RestartNewGameWithIntro();
             }
 
             GUILayout.Space(8f);

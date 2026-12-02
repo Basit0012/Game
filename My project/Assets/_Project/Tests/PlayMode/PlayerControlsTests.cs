@@ -22,10 +22,23 @@ namespace EndlessHallway.Tests.PlayMode
         private Mouse _mouse;
         private bool _addedKeyboard;
         private bool _addedMouse;
+#if UNITY_EDITOR
+        private InputSettings.EditorInputBehaviorInPlayMode _savedEditorInputBehavior;
+        private InputSettings.BackgroundBehavior _savedBackgroundBehavior;
+        private bool _hasSavedEditorInputBehavior;
+#endif
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+#if UNITY_EDITOR
+            _savedEditorInputBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+            _savedBackgroundBehavior = InputSystem.settings.backgroundBehavior;
+            _hasSavedEditorInputBehavior = true;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#endif
             Time.timeScale = 1f;
             AsyncOperation load = SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Single);
             while (!load.isDone)
@@ -72,6 +85,15 @@ namespace EndlessHallway.Tests.PlayMode
             {
                 InputSystem.RemoveDevice(_mouse);
             }
+
+#if UNITY_EDITOR
+            if (_hasSavedEditorInputBehavior)
+            {
+                InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorInputBehavior;
+                InputSystem.settings.backgroundBehavior = _savedBackgroundBehavior;
+                _hasSavedEditorInputBehavior = false;
+            }
+#endif
         }
 
         [UnityTest]

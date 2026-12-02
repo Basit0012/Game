@@ -218,8 +218,12 @@ namespace EndlessHallway.Finale
             }
 
             finaleUI?.ResetPresentation();
-            playerController?.SetMovementLocked(false);
-            playerInteraction?.SetInteractionEnabled(true);
+            if (!EndlessHallway.Cinematics.MainMenuController.IsAnyMenuOpen
+                && !EndlessHallway.Cinematics.CinematicIntroDirector.IsAnyIntroPlaying)
+            {
+                playerController?.SetMovementLocked(false);
+                playerInteraction?.SetInteractionEnabled(true);
+            }
             epilogue?.HideForNewGame();
             SetStage(FinaleStage.Locked);
             Debug.Log("[Finale] Runtime initialized. The attic is sealed until Loop 8 is cleared.");

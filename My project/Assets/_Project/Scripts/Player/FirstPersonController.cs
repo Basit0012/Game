@@ -108,7 +108,10 @@ namespace EndlessHallway.Player
 
         private void Start()
         {
-            LockCursor(true);
+            if (!ExternalPauseActive && !MovementLocked)
+            {
+                LockCursor(true);
+            }
             if (cameraPivot != null)
             {
                 Vector3 lp = cameraPivot.localPosition;

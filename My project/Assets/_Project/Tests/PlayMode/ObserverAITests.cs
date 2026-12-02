@@ -30,10 +30,32 @@ namespace EndlessHallway.Tests.PlayMode
         }
 
         private readonly List<Object> _created = new List<Object>();
+        private Keyboard _testKeyboard;
+#if UNITY_EDITOR
+        private InputSettings.EditorInputBehaviorInPlayMode _savedEditorInputBehavior;
+        private InputSettings.BackgroundBehavior _savedBackgroundBehavior;
+        private bool _hasSavedEditorInputBehavior;
+#endif
 
         [TearDown]
         public void Cleanup()
         {
+            if (_testKeyboard != null)
+            {
+                InputSystem.QueueStateEvent(_testKeyboard, new KeyboardState());
+                InputSystem.RemoveDevice(_testKeyboard);
+                _testKeyboard = null;
+            }
+
+#if UNITY_EDITOR
+            if (_hasSavedEditorInputBehavior)
+            {
+                InputSystem.settings.editorInputBehaviorInPlayMode = _savedEditorInputBehavior;
+                InputSystem.settings.backgroundBehavior = _savedBackgroundBehavior;
+                _hasSavedEditorInputBehavior = false;
+            }
+#endif
+
             for (int i = _created.Count - 1; i >= 0; i--)
             {
                 if (_created[i] != null)
@@ -501,11 +523,20 @@ namespace EndlessHallway.Tests.PlayMode
             Assert.IsFalse(dirOverlay.IsOverlayVisible, "F3 TensionDirectorDebugOverlay must start hidden by default.");
             Assert.IsFalse(obsOverlay.IsOverlayVisible, "F4 ObserverDebugOverlay must start hidden by default.");
 
-            Keyboard kb = Keyboard.current;
-            if (kb == null)
-            {
-                kb = InputSystem.AddDevice<Keyboard>();
-            }
+#if UNITY_EDITOR
+            _savedEditorInputBehavior = InputSystem.settings.editorInputBehaviorInPlayMode;
+            _savedBackgroundBehavior = InputSystem.settings.backgroundBehavior;
+            _hasSavedEditorInputBehavior = true;
+            InputSystem.settings.editorInputBehaviorInPlayMode =
+                InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+#endif
+
+            _testKeyboard = InputSystem.AddDevice<Keyboard>();
+            _testKeyboard.MakeCurrent();
+            Keyboard kb = _testKeyboard;
+            InputSystem.QueueStateEvent(kb, new KeyboardState());
+            yield return null;
 
             InputSystem.QueueStateEvent(kb, new KeyboardState(Key.F3));
             yield return null;
