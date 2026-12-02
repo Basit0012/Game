@@ -4,8 +4,8 @@ using UnityEngine.InputSystem;
 namespace EndlessHallway.Player
 {
     /// <summary>
-    /// First-person CharacterController supporting walking, sprinting, crouching, mouse look, and surface-aware footsteps.
-    /// Reads Unity 6 Input System project-wide actions ("Player/Move", "Player/Look", "Player/Sprint", "Player/Crouch").
+    /// First-person CharacterController supporting walking, sprinting, jumping, crouching, mouse look, and surface-aware footsteps.
+    /// Reads Unity 6 Input System project-wide actions ("Player/Move", "Player/Look", "Player/Sprint", "Player/Crouch", "Player/Jump").
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(AudioSource))]
@@ -18,6 +18,7 @@ namespace EndlessHallway.Player
         [SerializeField] private float walkSpeed = 3.2f;
         [SerializeField] private float sprintSpeed = 5.4f;
         [SerializeField] private float crouchSpeed = 1.8f;
+        [SerializeField] private float jumpHeight = 0.9f;
         [SerializeField] private float gravity = -18.0f;
 
         [Header("Crouch Geometry")]
@@ -44,19 +45,25 @@ namespace EndlessHallway.Player
 
         private CharacterController _controller;
         private AudioSource _audioSource;
+        private InputActionMap _playerActionMap;
         private InputAction _moveAction;
         private InputAction _lookAction;
         private InputAction _sprintAction;
         private InputAction _crouchAction;
+        private InputAction _jumpAction;
 
         private float _pitch;
         private float _verticalVelocity;
         private bool _isCrouching;
         private float _stepTimer;
         private float _bobPhase;
+        private bool _pauseMenuHandlesEscape;
 
         public bool IsCrouching => _isCrouching;
         public bool IsSprinting { get; private set; }
+        public bool MovementLocked { get; private set; }
+        public bool ExternalPauseActive { get; private set; }
+        public Transform CameraPivot => cameraPivot;
 
         private void Awake()
         {
@@ -65,13 +72,38 @@ namespace EndlessHallway.Player
             _audioSource.spatialBlend = 0f;
             _audioSource.playOnAwake = false;
 
-            if (InputSystem.actions != null)
+            BindAndEnableInputActions();
+        }
+
+        private void OnEnable()
+        {
+            BindAndEnableInputActions();
+        }
+
+        private void BindAndEnableInputActions()
+        {
+            if (InputSystem.actions == null)
             {
-                _moveAction = InputSystem.actions.FindAction("Player/Move");
-                _lookAction = InputSystem.actions.FindAction("Player/Look");
-                _sprintAction = InputSystem.actions.FindAction("Player/Sprint");
-                _crouchAction = InputSystem.actions.FindAction("Player/Crouch");
+                return;
             }
+
+            _playerActionMap = InputSystem.actions.FindActionMap("Player", false);
+            _moveAction = InputSystem.actions.FindAction("Player/Move");
+            _lookAction = InputSystem.actions.FindAction("Player/Look");
+            _sprintAction = InputSystem.actions.FindAction("Player/Sprint");
+            _crouchAction = InputSystem.actions.FindAction("Player/Crouch");
+            _jumpAction = InputSystem.actions.FindAction("Player/Jump");
+
+            if (_playerActionMap != null && !_playerActionMap.enabled)
+            {
+                _playerActionMap.Enable();
+            }
+
+            _moveAction?.Enable();
+            _lookAction?.Enable();
+            _sprintAction?.Enable();
+            _crouchAction?.Enable();
+            _jumpAction?.Enable();
         }
 
         private void Start()
@@ -87,6 +119,11 @@ namespace EndlessHallway.Player
 
         private void Update()
         {
+            if (ExternalPauseActive)
+            {
+                return;
+            }
+
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             HandleCursorToggle();
             HandleLook();
@@ -96,11 +133,25 @@ namespace EndlessHallway.Player
 
         private void HandleCursorToggle()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            if (!_pauseMenuHandlesEscape && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
             {
                 LockCursor(false);
             }
-            else if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            else if (!MovementLocked && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked)
+            {
+                LockCursor(true);
+            }
+        }
+
+        public void RegisterPauseMenu(bool active)
+        {
+            _pauseMenuHandlesEscape = active;
+        }
+
+        public void SetExternalPauseActive(bool paused)
+        {
+            ExternalPauseActive = paused;
+            if (!paused && !MovementLocked)
             {
                 LockCursor(true);
             }
@@ -118,15 +169,52 @@ namespace EndlessHallway.Player
 
         private void HandleLook()
         {
-            if (cameraPivot == null || _lookAction == null)
+            if (MovementLocked || cameraPivot == null)
             {
                 return;
             }
 
-            Vector2 lookDelta = _lookAction.ReadValue<Vector2>();
+            Vector2 lookDelta = ReadLookInput();
             transform.Rotate(Vector3.up, lookDelta.x * lookSensitivity);
             _pitch = Mathf.Clamp(_pitch - lookDelta.y * lookSensitivity, minPitch, maxPitch);
             cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
+        }
+
+        public void SetMovementLocked(bool locked)
+        {
+            MovementLocked = locked;
+        }
+
+        public void TeleportTo(Vector3 position, Quaternion rotation, bool resetLook = true)
+        {
+            if (_controller == null)
+            {
+                _controller = GetComponent<CharacterController>();
+            }
+
+            bool wasEnabled = _controller != null && _controller.enabled;
+            if (_controller != null)
+            {
+                _controller.enabled = false;
+            }
+
+            transform.position = position;
+            transform.rotation = rotation;
+            _verticalVelocity = 0f;
+
+            if (resetLook)
+            {
+                _pitch = 0f;
+                if (cameraPivot != null)
+                {
+                    cameraPivot.localRotation = Quaternion.identity;
+                }
+            }
+
+            if (_controller != null)
+            {
+                _controller.enabled = wasEnabled;
+            }
         }
 
         private void HandleCrouch(float dt)
@@ -165,21 +253,29 @@ namespace EndlessHallway.Player
 
         private void HandleMovement(float dt)
         {
-            Vector2 moveInput = _moveAction != null ? _moveAction.ReadValue<Vector2>() : Vector2.zero;
+            Vector2 moveInput = !MovementLocked ? ReadMoveInput() : Vector2.zero;
             Vector3 moveDir = (transform.right * moveInput.x + transform.forward * moveInput.y);
             if (moveDir.sqrMagnitude > 1f)
             {
                 moveDir.Normalize();
             }
 
-            bool wantsSprint = _sprintAction != null && _sprintAction.IsPressed();
+            bool wantsSprint = !MovementLocked && ReadSprintInput();
             IsSprinting = !_isCrouching && wantsSprint && moveInput.y > 0.1f;
 
             float speed = _isCrouching ? crouchSpeed : (IsSprinting ? sprintSpeed : walkSpeed);
 
-            if (_controller.isGrounded && _verticalVelocity < 0f)
+            if (_controller.isGrounded)
             {
-                _verticalVelocity = -2f;
+                if (_verticalVelocity < 0f)
+                {
+                    _verticalVelocity = -2f;
+                }
+
+                if (!MovementLocked && ReadJumpPressed())
+                {
+                    _verticalVelocity = Mathf.Sqrt(Mathf.Max(0.1f, jumpHeight) * -2f * gravity);
+                }
             }
             _verticalVelocity += gravity * dt;
 
@@ -187,6 +283,58 @@ namespace EndlessHallway.Player
             _controller.Move(velocity * dt);
 
             UpdateFootstepsAndBob(moveDir.magnitude, dt);
+        }
+
+        private Vector2 ReadMoveInput()
+        {
+            if (_moveAction != null && _moveAction.enabled)
+            {
+                return _moveAction.ReadValue<Vector2>();
+            }
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null)
+            {
+                return Vector2.zero;
+            }
+
+            float x = 0f;
+            float y = 0f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) x += 1f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) x -= 1f;
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) y += 1f;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) y -= 1f;
+            return new Vector2(x, y);
+        }
+
+        private Vector2 ReadLookInput()
+        {
+            if (_lookAction != null && _lookAction.enabled)
+            {
+                return _lookAction.ReadValue<Vector2>();
+            }
+
+            return Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+        }
+
+        private bool ReadSprintInput()
+        {
+            if (_sprintAction != null && _sprintAction.enabled)
+            {
+                return _sprintAction.IsPressed();
+            }
+
+            return Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
+        }
+
+        private bool ReadJumpPressed()
+        {
+            if (_jumpAction != null && _jumpAction.enabled)
+            {
+                return _jumpAction.WasPressedThisFrame();
+            }
+
+            return Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame;
         }
 
         private void UpdateFootstepsAndBob(float horizontalInputMag, float dt)
