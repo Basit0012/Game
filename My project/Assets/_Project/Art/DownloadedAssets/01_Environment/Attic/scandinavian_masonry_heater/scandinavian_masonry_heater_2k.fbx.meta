@@ -3,7 +3,17 @@ guid: ba8e432db73dbc04abc34d87254a07f3
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PH_scandinavian_masonry_heater_2k
+    second: {fileID: 2100000, guid: c7d1b1b989fcc1243aaedfb3e7fbf78f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: scandinavian_masonry_heater
+    second: {fileID: 2100000, guid: c7d1b1b989fcc1243aaedfb3e7fbf78f, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -46,7 +56,7 @@ ModelImporter:
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
-    generateSecondaryUV: 0
+    generateSecondaryUV: 1
     useFileUnits: 1
     keepQuads: 0
     weldVertices: 1

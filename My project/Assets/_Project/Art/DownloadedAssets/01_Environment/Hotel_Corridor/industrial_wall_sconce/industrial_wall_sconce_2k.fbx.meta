@@ -3,7 +3,22 @@ guid: 15e131c57666d164b8488e01f231840c
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PH_industrial_wall_sconce_2k
+    second: {fileID: 2100000, guid: 1219c61287291c7479abfd524d9fcbf2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: industrial_wall_sconce
+    second: {fileID: 2100000, guid: 1219c61287291c7479abfd524d9fcbf2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: industrial_wall_sconce_bulb
+    second: {fileID: 2100000, guid: 1219c61287291c7479abfd524d9fcbf2, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -46,7 +61,7 @@ ModelImporter:
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
-    generateSecondaryUV: 0
+    generateSecondaryUV: 1
     useFileUnits: 1
     keepQuads: 0
     weldVertices: 1

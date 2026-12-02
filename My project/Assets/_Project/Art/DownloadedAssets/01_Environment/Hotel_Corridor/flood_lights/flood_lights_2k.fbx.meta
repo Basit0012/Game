@@ -3,7 +3,32 @@ guid: 2291e4cc8aa0747468057a2152d26a6b
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Lit
+    second: {fileID: 2100000, guid: dbc1fa8a3f869ed4ca47ed3ca60fb85a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PH_flood_lights_2k
+    second: {fileID: 2100000, guid: dbc1fa8a3f869ed4ca47ed3ca60fb85a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: MAT_PH_flood_lights_2k_ScreenGlass
+    second: {fileID: 2100000, guid: 6c1fa3c9d68450043901abea488d32f8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: flood_lights
+    second: {fileID: 2100000, guid: dbc1fa8a3f869ed4ca47ed3ca60fb85a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: flood_lights_glass
+    second: {fileID: 2100000, guid: 6c1fa3c9d68450043901abea488d32f8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -46,7 +71,7 @@ ModelImporter:
     nodeNameCollisionStrategy: 1
     fileIdsGeneration: 2
     swapUVChannels: 0
-    generateSecondaryUV: 0
+    generateSecondaryUV: 1
     useFileUnits: 1
     keepQuads: 0
     weldVertices: 1
