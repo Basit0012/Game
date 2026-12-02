@@ -1,0 +1,130 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bd7091973f251b747aec8b7c3ec67a0f, type: 3}
+  m_Name: ObserverConfig_Default
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Observer.ObserverConfig
+  appearanceMinLoop: 3
+  watchingDurationSeconds: 12
+  loweredDurationSeconds: 10
+  watchingSlowTurnIntervalSeconds: 3.5
+  watchingSlowTurnDurationSeconds: 1.6
+  vanishDissolveDurationSeconds: 1.15
+  minReappearanceCooldownSeconds: 20
+  directorReappearDelaySeconds: 26
+  characterScale: 1
+  headTiltAngleDegrees: 18
+  loweredHeadPitchDegrees: 42
+  crossfadeSeconds: 0.22
+  turnSpeedDegreesPerSecond: 360
+  dissolveShaderProperty: _DissolveAmount
+  fovMarginDegrees: 2
+  directLookHalfAngleDegrees: 14
+  peripheralHalfAngleDegrees: 38
+  maxDetectionDistanceMeters: 45
+  directLookVanishDelaySeconds: 0.35
+  approachVanishDistanceMeters: 2.6
+  playerEyeHeightFallbackMeters: 1.6
+  occlusionLayerMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  lineOfSightSampleHeights:
+  - 0.45
+  - 1.05
+  - 1.55
+  - 1.78
+  stalkSpeedMetersPerSecond: 1.4
+  chaseSpeedMetersPerSecond: 5.6
+  chaseCatchDistanceMeters: 1.45
+  chaseLungeTriggerDistanceMeters: 2.4
+  chaseTimeoutSeconds: 11
+  chaseMinDreadPrecondition: 25
+  chaseCooldownSeconds: 30
+  chaseTriggerMaxDistanceMeters: 32
+  useNavMeshWhenAvailable: 1
+  navMeshSampleRadiusMeters: 1.5
+  bodyRadiusMeters: 0.42
+  bodyHeightMeters: 1.88
+  floorSnapDistanceMeters: 1.8
+  minTeleportDistanceFromPlayerMeters: 4.5
+  maxTeleportDistanceFromPlayerMeters: 42
+  minDistanceBetweenDistinctTeleportsMeters: 2.5
+  obstacleCollisionMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  defaultTeleportPatterns:
+  - PatternId: Lobby_WestCorner
+    Position: {x: -5.2, y: 0, z: -12.5}
+    ForwardDirection: {x: 1, y: 0, z: 0}
+    PreferredState: 2
+    MinLoop: 1
+  - PatternId: Corridor_SouthEnd
+    Position: {x: 0, y: 0, z: 5}
+    ForwardDirection: {x: 0, y: 0, z: -1}
+    PreferredState: 1
+    MinLoop: 1
+  - PatternId: Corridor_Alcove210
+    Position: {x: 1.1, y: 0, z: 17}
+    ForwardDirection: {x: -1, y: 0, z: 0}
+    PreferredState: 2
+    MinLoop: 1
+  - PatternId: Corridor_MidSegment
+    Position: {x: -0.9, y: 0, z: 24}
+    ForwardDirection: {x: 0, y: 0, z: -1}
+    PreferredState: 1
+    MinLoop: 1
+  - PatternId: Corridor_Alcove212
+    Position: {x: -1.1, y: 0, z: 29}
+    ForwardDirection: {x: 1, y: 0, z: 0}
+    PreferredState: 2
+    MinLoop: 1
+  - PatternId: Corridor_MidTurn
+    Position: {x: 0.8, y: 0, z: 38}
+    ForwardDirection: {x: 0, y: 0, z: -1}
+    PreferredState: 3
+    MinLoop: 1
+  - PatternId: Corridor_Alcove214
+    Position: {x: 1.1, y: 0, z: 41}
+    ForwardDirection: {x: -1, y: 0, z: 0}
+    PreferredState: 1
+    MinLoop: 1
+  - PatternId: Corridor_Alcove216
+    Position: {x: -1.1, y: 0, z: 53}
+    ForwardDirection: {x: 1, y: 0, z: 0}
+    PreferredState: 2
+    MinLoop: 1
+  - PatternId: Corridor_NorthStairApproach
+    Position: {x: 0, y: 0, z: 59}
+    ForwardDirection: {x: 0, y: 0, z: -1}
+    PreferredState: 1
+    MinLoop: 1
+  - PatternId: Lobby_EastWing
+    Position: {x: 2.8, y: 0, z: -4.5}
+    ForwardDirection: {x: 0, y: 0, z: 1}
+    PreferredState: 2
+    MinLoop: 1
+  footstepIntervalStalkSeconds: 0.72
+  footstepIntervalChaseSeconds: 0.3
+  breathingIntervalSeconds: 4.2
+  pageTurnVoiceIntervalSeconds: 6.5
+  footstepClips:
+  - {fileID: 8300000, guid: 56224ddbc4fedc44d87cca763d9e0ee3, type: 3}
+  - {fileID: 8300000, guid: 0062fb28673fe524f9e2d7161cb949fe, type: 3}
+  - {fileID: 8300000, guid: 65700cf70f333f9469e590cf09ceffa9, type: 3}
+  pageTurnVoiceClips:
+  - {fileID: 8300000, guid: 264fcf8055ba8434191e4565e9d1f495, type: 3}
+  - {fileID: 8300000, guid: d3be55273c0c9f2409f31bbd09d2ea4d, type: 3}
+  - {fileID: 8300000, guid: 273f73a4de18b0844b807d9f92e34c5e, type: 3}
+  - {fileID: 8300000, guid: 0a23869e5ad40b045badb6c926637021, type: 3}
+  breathingClips:
+  - {fileID: 8300000, guid: 64574fda9e258684890cc16184c56feb, type: 3}
+  vanishClip: {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}
+  chaseClip: {fileID: 8300000, guid: 3c9bf1899c0342c44853f8136618de7e, type: 3}
