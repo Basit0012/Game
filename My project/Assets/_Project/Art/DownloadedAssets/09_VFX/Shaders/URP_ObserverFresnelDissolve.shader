@@ -89,9 +89,10 @@ Shader "TheEndlessHallway/URP/ObserverFresnelDissolve"
                 half4 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, IN.uv) * _BaseColor;
                 Light mainLight = GetMainLight();
                 half NdotL = saturate(dot(N, mainLight.direction));
-                half3 lit = tex.rgb * (mainLight.color * NdotL + half3(0.08, 0.08, 0.09));
+                half3 lit = tex.rgb * (mainLight.color * NdotL + half3(0.18, 0.18, 0.20));
 
-                float edgeMask = 1.0 - smoothstep(threshold, threshold + _EdgeWidth, n);
+                float dissolveActive = saturate(_DissolveAmount * 25.0);
+                float edgeMask = (1.0 - smoothstep(threshold, threshold + _EdgeWidth, n)) * dissolveActive;
                 half3 finalCol = lit + _EdgeColor.rgb * (edgeMask + fresnel * _DissolveAmount);
                 return half4(finalCol, 1.0);
             }
