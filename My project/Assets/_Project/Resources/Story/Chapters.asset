@@ -1,0 +1,80 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f308343aa21aaf4fa03f69fdd6ccc7a, type: 3}
+  m_Name: Chapters
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Story.ChapterCatalog
+  chapters:
+  - loop: 1
+    numeral: I
+    title: CHECK-IN
+    objective: Walk the hallway. If anything has changed, go back. If nothing has,
+      go on.
+    arrivalLine: Fifty years. Same carpet. Same smell of rain.
+  - loop: 2
+    numeral: II
+    title: ROOM 4B
+    objective: Look closely. Go back if something is wrong. Go on if it is not.
+    arrivalLine: Her door is still here. I don't want to look at it.
+  - loop: 3
+    numeral: III
+    title: CLAIM 4471-M
+    objective: Check the lobby as well as the corridor. Any change counts.
+    arrivalLine: Eleven pins. She counted them every night. So did I.
+  - loop: 4
+    numeral: IV
+    title: THE LORI
+    objective: Listen as well as look. A sound can be the change.
+    arrivalLine: She hummed when it rained. I can almost hear it.
+  - loop: 5
+    numeral: V
+    title: THREE RINGS
+    objective: Doors, frames, numbers. Go back at the first thing that is wrong.
+    arrivalLine: The lobby phone rang three times. I let it ring.
+  - loop: 6
+    numeral: VI
+    title: WET WALLS
+    objective: The hotel is trying harder. Trust what you saw last time.
+    arrivalLine: The walls were wet the morning she was gone. They are wet again.
+  - loop: 7
+    numeral: VII
+    title: THE SECOND SUBJECT
+    objective: Read what is written. Words can change too.
+    arrivalLine: 'Second subject: I. Hale. Her name, under mine.'
+  - loop: 8
+    numeral: VIII
+    title: MUD KAR DEKHO
+    objective: One more hallway. Look back if you have to.
+    arrivalLine: Whatever follows me walks the way I walk.
+  attic:
+    loop: 9
+    numeral: IX
+    title: THE LEDGER
+    objective: The stairs are open. Climb to the attic.
+    arrivalLine: Marrow's ledger is up there. Every name that never left.
+  finaleObjectives:
+  - stage: 1
+    objective: The stairs are open. Climb to the attic.
+  - stage: 2
+    objective: Keep climbing.
+  - stage: 3
+    objective: Find the portrait and the ledger.
+  - stage: 4
+    objective: Find the ledger.
+  - stage: 5
+    objective: Something is coming up the stairs.
+  - stage: 6
+    objective: Do not look away.
+  - stage: 7
+    objective: Burn the ledger, or leave him.
+  - stage: 8
+    objective: Burn the ledger, or leave him.
+  repeatSuffix: AGAIN

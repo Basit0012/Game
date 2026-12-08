@@ -124,7 +124,9 @@ Each step gets a PlayMode test and a manual play check.
 | 7. Restart Checkpoint | **Done** in the current IMGUI pause menu. Test: S05. |
 | Build settings | **Fixed.** Only `Hotel_MarrowPoint` is in the build. |
 | 8. Settings | **Done.** `Resources/Audio/EndlessHallwayMixer.mixer` (Master → Ambience, Effects, Voice; exposed `AmbienceVolume`, `EffectsVolume`, `VoiceVolume`), built by *Endless Hallway > Setup Audio Mixer*. `Scripts/Settings/SettingsManager` persists `settings.json` and applies master (AudioListener), bus volumes, mouse sensitivity, invert Y, head bob, window mode and resolution (build only), subtitles flag. `Scripts/UI/SettingsMenuView` is the shared screen. Pause menu is now uGUI (Resume, Restart Checkpoint, Settings, Quit to Main Menu, Quit Game). Main menu has a SETTINGS button. Tests: `SettingsMenuTests` T01–T07. Voice has a bus but no slider until voice lines exist; the subtitles flag is stored but nothing displays subtitles yet. |
-| 1–4 | Not started. |
+| 2. Title card and objective | **Done.** `Scripts/UI/StoryHud` (auto-installed beside `LoopManager`): chapter card on each loop start (Chapter I says AGAIN after a mistake), the attic as Chapter IX, a top-left objective line that follows loops and finale stages, and a subtitle line. Text lives in `Resources/Story/Chapters.asset` (`ChapterCatalog`, editable in the Inspector; *Endless Hallway > Create Chapter Catalog*). Tests: `StoryHudTests` H01–H06. |
+| Subtitles | **Done** as a display. Daniel's arrival lines are narration and always show; `SubtitleKind.Speech` lines obey the Subtitles setting. There are no recorded voice lines yet, so nothing uses Speech in play. |
+| 1, 3, 4 | Not started. |
 
 ## 5. Milestone order after the slice
 
