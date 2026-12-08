@@ -1,6 +1,7 @@
 using EndlessHallway.Anomalies;
 using EndlessHallway.Cinematics;
 using EndlessHallway.Interaction;
+using EndlessHallway.Progression;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -172,6 +173,22 @@ namespace EndlessHallway.Player
             }
         }
 
+        /// <summary>
+        /// Returns to the start of the current checkpoint (the loop the player is on, with the
+        /// scars it began with). Falls back to Loop 1 when no checkpoint exists yet.
+        /// </summary>
+        public void RestartCheckpoint()
+        {
+            Resume();
+            GameSession session = GameSession.Instance;
+            if (session != null && session.RestartCheckpoint())
+            {
+                return;
+            }
+
+            loopManager?.StartNewGame(true);
+        }
+
         public void RestartLoopOne()
         {
             Resume();
@@ -210,7 +227,7 @@ namespace EndlessHallway.Player
             GUI.Box(new Rect(0f, 0f, Screen.width, Screen.height), GUIContent.none, _backdropStyle);
 
             float width = Mathf.Min(420f, Screen.width - 32f);
-            float height = 350f;
+            float height = 396f;
             Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
 
             GUI.Box(panel, GUIContent.none, _panelStyle);
@@ -228,6 +245,13 @@ namespace EndlessHallway.Player
             if (GUILayout.Button("Resume", _buttonStyle, GUILayout.Height(36f)))
             {
                 Resume();
+            }
+
+            GUILayout.Space(8f);
+
+            if (GUILayout.Button("Restart Checkpoint", _buttonStyle, GUILayout.Height(34f)))
+            {
+                RestartCheckpoint();
             }
 
             GUILayout.Space(8f);

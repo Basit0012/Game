@@ -76,6 +76,12 @@ namespace EndlessHallway.Anomalies
         public bool IsAtticSequenceReady => _isAtticReady;
         public bool HasReachedObservationCheckpoint => _hasObservationCheckpoint;
 
+        /// <summary>
+        /// True only while Start() boots Loop 1 on its own, before the player has chosen New Game
+        /// or Continue. The save system ignores loop starts raised during this window.
+        /// </summary>
+        public bool IsAutoStartingFirstLoop { get; private set; }
+
         private void Awake()
         {
             BindSceneIntegrations();
@@ -86,7 +92,15 @@ namespace EndlessHallway.Anomalies
             BindSceneIntegrations();
             if (autoStartFirstLoop && !_isLoopInitialized)
             {
-                StartNewGame();
+                IsAutoStartingFirstLoop = true;
+                try
+                {
+                    StartNewGame();
+                }
+                finally
+                {
+                    IsAutoStartingFirstLoop = false;
+                }
             }
         }
 
@@ -140,6 +154,58 @@ namespace EndlessHallway.Anomalies
             noticeboardPinSystem?.SetFailureNarrativeState(false, false);
             BeginLoop(1, forceNoAnomaly ?? true, forcedAnomalyId, false);
             OnNewGameStarted?.Invoke();
+        }
+
+        /// <summary>
+        /// Captures the current run as a loop-start checkpoint for the save system.
+        /// </summary>
+        public LoopProgressSnapshot CaptureProgress()
+        {
+            return new LoopProgressSnapshot
+            {
+                Loop = _currentLoop,
+                TotalFailures = _totalFailures,
+                RecentFailedLoops = _recentFailedLoops,
+                TotalCorrectDecisions = _totalCorrectDecisions,
+                FourFingerBruise = _hasFourFingerBruise,
+                TwelvePins = noticeboardPinSystem != null && noticeboardPinSystem.NarrativeExtraPinLocked,
+                SecondSubject = noticeboardPinSystem != null && noticeboardPinSystem.NarrativeSecondSubjectLocked,
+                AtticReady = _isAtticReady
+            };
+        }
+
+        /// <summary>
+        /// Rebuilds a saved checkpoint: restores counters and failure scars, then begins the saved
+        /// loop from the lobby. An attic-ready save re-opens the staircase instead of replaying Loop 8.
+        /// Does not raise OnNewGameStarted, so callers that need the finale reset must do it themselves.
+        /// </summary>
+        public void RestoreProgress(LoopProgressSnapshot snapshot)
+        {
+            _totalFailures = Mathf.Max(0, snapshot.TotalFailures);
+            _recentFailedLoops = Mathf.Max(0, snapshot.RecentFailedLoops);
+            _totalCorrectDecisions = Mathf.Max(0, snapshot.TotalCorrectDecisions);
+            _hasFourFingerBruise = snapshot.FourFingerBruise;
+            _lastDecision = LoopDecision.None;
+            _lastDecisionWasCorrect = false;
+            _decisionCooldownRemaining = 0f;
+            _isLoopInitialized = true;
+
+            anomalyManager?.DeactivateAndRestoreAll(true);
+            noticeboardPinSystem?.SetFailureNarrativeState(snapshot.TwelvePins, snapshot.SecondSubject);
+
+            if (snapshot.AtticReady)
+            {
+                BeginLoop(MaxLoops, true, null, true);
+                _loopState = LoopState.AtticReady;
+                _isAtticReady = true;
+                Debug.Log("[Loop] Checkpoint restored: Loop 8 cleared, attic stairs open.");
+                OnFinalLoopCompleted();
+                return;
+            }
+
+            bool? forceNoAnomaly = snapshot.IsFreshRun ? true : (bool?)null;
+            BeginLoop(Mathf.Clamp(snapshot.Loop, 1, MaxLoops), forceNoAnomaly, null, true);
+            Debug.Log($"[Loop] Checkpoint restored: Loop {_currentLoop}, failures {_totalFailures}.");
         }
 
         /// <summary>

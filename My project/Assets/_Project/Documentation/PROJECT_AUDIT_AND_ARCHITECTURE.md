@@ -115,6 +115,16 @@ The slice is playable end to end and covers:
 
 Each step gets a PlayMode test and a manual play check.
 
+### Slice progress
+
+| Step | Status |
+|---|---|
+| 5. Loop-start checkpoint | **Done.** `Scripts/Progression/` — `SaveService` (versioned JSON, temp-file write, `.bak` fallback, migration hook) and `GameSession` (auto-installed next to `LoopManager`). Saves on every loop start and on the attic unlock; ignores the automatic Loop 1 behind the menu. Tests: `SaveCheckpointTests` S01–S03, S06. |
+| 6. Continue | **Done** for loop, failure scars and attic state. The menu's second button reads CONTINUE when a save exists, ENTER LOBBY otherwise. Clue flags are stored (`storyFlags`) but nothing sets them yet; that comes with step 3. Tests: S04, S07. |
+| 7. Restart Checkpoint | **Done** in the current IMGUI pause menu. Test: S05. |
+| Build settings | **Fixed.** Only `Hotel_MarrowPoint` is in the build. |
+| 1–4, 8 | Not started. |
+
 ## 5. Milestone order after the slice
 
 1. **Story pass:** a deterministic story beat per loop (title, one clue, one audio line with subtitle). The clue text is written into `StoryBible.md`.

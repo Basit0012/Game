@@ -63,7 +63,10 @@ namespace EndlessHallway.Tests.PlayMode
 
             yield return null;
 
+            // Menu tests expect a first launch: no checkpoint, so the second button reads ENTER LOBBY.
+            EndlessHallway.Progression.GameSession.Instance?.DeleteSave();
             _menu = Object.FindFirstObjectByType<MainMenuController>();
+            _menu?.RefreshContinueLabel();
             _intro = Object.FindFirstObjectByType<CinematicIntroDirector>();
             _player = Object.FindFirstObjectByType<FirstPersonController>();
             _interaction = Object.FindFirstObjectByType<PlayerInteraction>();

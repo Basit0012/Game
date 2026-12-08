@@ -2,6 +2,7 @@ using EndlessHallway.Anomalies;
 using EndlessHallway.Interaction;
 using EndlessHallway.Lighting;
 using EndlessHallway.Player;
+using EndlessHallway.Progression;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -198,6 +199,7 @@ namespace EndlessHallway.Cinematics
             }
 
             EnsureEventSystem();
+            RefreshContinueLabel();
             SetMenuCanvasVisible(true);
             ResetButtonVisuals();
             EnsureCursorVisibleAndUnlocked();
@@ -219,13 +221,40 @@ namespace EndlessHallway.Cinematics
             EnterLobbyDirectly();
         }
 
+        /// <summary>
+        /// Resumes the saved checkpoint when there is one; otherwise starts Loop 1 without the
+        /// opening story. The button reads CONTINUE or ENTER LOBBY to match.
+        /// </summary>
         public void ContinueOrEnterLobby()
         {
             BindSceneReferences();
             PlayClickSound();
+            bool canContinue = HasContinueSave();
             CloseMenuInternal(true);
-            EnterLobbyDirectly();
+            EnterLobbyDirectly(canContinue);
         }
+
+        public static bool HasContinueSave()
+        {
+            return GameSession.Instance != null && GameSession.Instance.HasContinue;
+        }
+
+        public void RefreshContinueLabel()
+        {
+            if (enterLobbyButton == null)
+            {
+                return;
+            }
+
+            Text label = enterLobbyButton.GetComponentInChildren<Text>(true);
+            if (label != null)
+            {
+                label.text = HasContinueSave() ? ContinueLabel : EnterLobbyLabel;
+            }
+        }
+
+        public const string ContinueLabel = "CONTINUE";
+        public const string EnterLobbyLabel = "ENTER LOBBY";
 
         public void QuitGame()
         {
@@ -332,7 +361,7 @@ namespace EndlessHallway.Cinematics
             _cameraPoseSaved = false;
         }
 
-        private void EnterLobbyDirectly()
+        private void EnterLobbyDirectly(bool continueSave = false)
         {
             RestoreCameraBeforeIntro();
             Time.timeScale = 1f;
@@ -346,7 +375,11 @@ namespace EndlessHallway.Cinematics
             if (loopManager != null)
             {
                 loopManager.SetGameplayPaused(false);
-                loopManager.StartNewGame(true);
+                bool restored = continueSave && GameSession.Instance != null && GameSession.Instance.Continue();
+                if (!restored)
+                {
+                    loopManager.StartNewGame(true);
+                }
             }
 
             if (playerController != null)
