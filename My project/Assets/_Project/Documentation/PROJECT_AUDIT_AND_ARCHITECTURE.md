@@ -123,7 +123,8 @@ Each step gets a PlayMode test and a manual play check.
 | 6. Continue | **Done** for loop, failure scars and attic state. The menu's second button reads CONTINUE when a save exists, ENTER LOBBY otherwise. Clue flags are stored (`storyFlags`) but nothing sets them yet; that comes with step 3. Tests: S04, S07. |
 | 7. Restart Checkpoint | **Done** in the current IMGUI pause menu. Test: S05. |
 | Build settings | **Fixed.** Only `Hotel_MarrowPoint` is in the build. |
-| 1–4, 8 | Not started. |
+| 8. Settings | **Done.** `Resources/Audio/EndlessHallwayMixer.mixer` (Master → Ambience, Effects, Voice; exposed `AmbienceVolume`, `EffectsVolume`, `VoiceVolume`), built by *Endless Hallway > Setup Audio Mixer*. `Scripts/Settings/SettingsManager` persists `settings.json` and applies master (AudioListener), bus volumes, mouse sensitivity, invert Y, head bob, window mode and resolution (build only), subtitles flag. `Scripts/UI/SettingsMenuView` is the shared screen. Pause menu is now uGUI (Resume, Restart Checkpoint, Settings, Quit to Main Menu, Quit Game). Main menu has a SETTINGS button. Tests: `SettingsMenuTests` T01–T07. Voice has a bus but no slider until voice lines exist; the subtitles flag is stored but nothing displays subtitles yet. |
+| 1–4 | Not started. |
 
 ## 5. Milestone order after the slice
 

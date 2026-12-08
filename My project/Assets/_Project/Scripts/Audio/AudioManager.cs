@@ -154,6 +154,35 @@ namespace EndlessHallway.Audio
             StartContinuousBeds();
         }
 
+        /// <summary>
+        /// Routes the looping hotel beds to the Ambience bus and every cue this manager plays to
+        /// Effects, so the settings sliders split them correctly. Called by SettingsManager.
+        /// </summary>
+        public void AssignMixerGroups(UnityEngine.Audio.AudioMixerGroup ambience, UnityEngine.Audio.AudioMixerGroup effects)
+        {
+            SetGroup(_hotelAmbienceSource, ambience);
+            SetGroup(_ventilationHumSource, ambience);
+            SetGroup(_roomZoneSource, ambience);
+            SetGroup(_elevatorAmbientSource, ambience);
+            SetGroup(_playerBreathingSource, effects);
+            SetGroup(_heartbeatSource, effects);
+            SetGroup(_behindPlayerSource, effects);
+            SetGroup(_observerPositionalSource, effects);
+            SetGroup(_stingerSource, effects);
+            for (int i = 0; i < _positionalOneShotPool.Count; i++)
+            {
+                SetGroup(_positionalOneShotPool[i], effects);
+            }
+        }
+
+        private static void SetGroup(AudioSource source, UnityEngine.Audio.AudioMixerGroup group)
+        {
+            if (source != null && group != null && source.outputAudioMixerGroup != group)
+            {
+                source.outputAudioMixerGroup = group;
+            }
+        }
+
         public void SetRoomZones(IEnumerable<RoomAmbienceZone> zones)
         {
             roomZones.Clear();

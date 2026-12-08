@@ -3,6 +3,7 @@ using EndlessHallway.Interaction;
 using EndlessHallway.Lighting;
 using EndlessHallway.Player;
 using EndlessHallway.Progression;
+using EndlessHallway.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -37,6 +38,7 @@ namespace EndlessHallway.Cinematics
         [SerializeField] private RectTransform menuPanel;
         [SerializeField] private Button newGameButton;
         [SerializeField] private Button enterLobbyButton;
+        [SerializeField] private Button settingsButton;
         [SerializeField] private Button quitButton;
         [SerializeField] private EventSystem eventSystem;
 
@@ -69,6 +71,7 @@ namespace EndlessHallway.Cinematics
         public Button NewGameButton => newGameButton;
         public Button EnterLobbyButton => enterLobbyButton;
         public Button QuitButton => quitButton;
+        public Button SettingsButton => settingsButton;
         public EventSystem ActiveEventSystem => eventSystem;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -255,6 +258,27 @@ namespace EndlessHallway.Cinematics
 
         public const string ContinueLabel = "CONTINUE";
         public const string EnterLobbyLabel = "ENTER LOBBY";
+
+        /// <summary>Opens the shared settings screen over the title card.</summary>
+        public void OpenSettings()
+        {
+            if (!_isOpen)
+            {
+                return;
+            }
+
+            PlayClickSound();
+            if (menuPanel != null) menuPanel.gameObject.SetActive(false);
+            SettingsMenuView.GetOrCreate().Open(() =>
+            {
+                if (menuPanel != null) menuPanel.gameObject.SetActive(true);
+                ResetButtonVisuals();
+                if (eventSystem != null && settingsButton != null)
+                {
+                    eventSystem.SetSelectedGameObject(settingsButton.gameObject);
+                }
+            });
+        }
 
         public void QuitGame()
         {
@@ -445,6 +469,7 @@ namespace EndlessHallway.Cinematics
                 if (newGameButton == null) newGameButton = FindButton(menuPanel, "Btn_NewGame");
                 if (enterLobbyButton == null) enterLobbyButton = FindButton(menuPanel, "Btn_EnterLobby");
                 if (quitButton == null) quitButton = FindButton(menuPanel, "Btn_Quit");
+                if (settingsButton == null) settingsButton = FindButton(menuPanel, "Btn_Settings");
             }
 
             EnsureEventSystem();
@@ -470,6 +495,7 @@ namespace EndlessHallway.Cinematics
                 WireButton(newGameButton, StartNewGame);
                 WireButton(enterLobbyButton, ContinueOrEnterLobby);
                 WireButton(quitButton, QuitGame);
+                WireButton(settingsButton, OpenSettings);
             }
         }
 
@@ -555,6 +581,7 @@ namespace EndlessHallway.Cinematics
             ResetSingleButtonVisual(newGameButton);
             ResetSingleButtonVisual(enterLobbyButton);
             ResetSingleButtonVisual(quitButton);
+            ResetSingleButtonVisual(settingsButton);
         }
 
         private static void ResetSingleButtonVisual(Button btn)

@@ -76,6 +76,25 @@ namespace EndlessHallway.Player
         public bool ExternalPauseActive { get; private set; }
         public Transform CameraPivot => cameraPivot;
 
+        private float _lookSensitivityScale = 1f;
+        private bool _invertLookY;
+        private bool _headBobEnabled = true;
+
+        public float LookSensitivityScale => _lookSensitivityScale;
+        public bool InvertLookY => _invertLookY;
+        public bool HeadBobEnabled => _headBobEnabled;
+
+        /// <summary>
+        /// Player preferences from the settings screen. The scale multiplies the authored
+        /// <see cref="LookSensitivity"/>, so tuning the controller and the player's choice stay separate.
+        /// </summary>
+        public void ApplyLookPreferences(float sensitivityScale, bool invertY, bool headBob)
+        {
+            _lookSensitivityScale = Mathf.Clamp(sensitivityScale, 0.05f, 5f);
+            _invertLookY = invertY;
+            _headBobEnabled = headBob;
+        }
+
         /// <summary>Mouse-look sensitivity (degrees per mouse count). Clamped to a sane range.</summary>
         public float LookSensitivity
         {
@@ -217,8 +236,10 @@ namespace EndlessHallway.Player
                 _smoothedLook = Vector2.SmoothDamp(_smoothedLook, lookDelta, ref _lookVelocity, lookSmoothing, Mathf.Infinity, Time.unscaledDeltaTime);
                 lookDelta = _smoothedLook;
             }
-            transform.Rotate(Vector3.up, lookDelta.x * lookSensitivity);
-            _pitch = Mathf.Clamp(_pitch - lookDelta.y * lookSensitivity, minPitch, maxPitch);
+            float sensitivity = lookSensitivity * _lookSensitivityScale;
+            float pitchSign = _invertLookY ? -1f : 1f;
+            transform.Rotate(Vector3.up, lookDelta.x * sensitivity);
+            _pitch = Mathf.Clamp(_pitch - lookDelta.y * sensitivity * pitchSign, minPitch, maxPitch);
             cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
 
@@ -418,7 +439,9 @@ namespace EndlessHallway.Player
             _stepTimer -= dt;
             _bobPhase += dt / interval * Mathf.PI * 2f;
 
-            float targetBob = Mathf.Sin(_bobPhase) * bobAmplitude * (IsSprinting ? 1.4f : (_isCrouching ? 0.6f : 1f));
+            float targetBob = _headBobEnabled
+                ? Mathf.Sin(_bobPhase) * bobAmplitude * (IsSprinting ? 1.4f : (_isCrouching ? 0.6f : 1f))
+                : 0f;
             _bobOffset = Mathf.Lerp(_bobOffset, targetBob, Mathf.Clamp01(dt * 20f));
 
             if (_stepTimer <= 0f)
