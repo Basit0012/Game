@@ -74,6 +74,8 @@ namespace EndlessHallway.Editor
             UpgradeEpilogueVisuals();
             UpgradeCinematicEvidenceProps(envRoot);
             UpgradeHeavyPropLods(propsRoot, roomsRoot);
+            // Re-align everything the steps above spawned (wall clipping, doors, floating props, room layouts).
+            EndlessHallway.EditorTools.HotelSetDressingPass.Apply();
 
             BuildLightProbesAndRefineLighting(lightRoot, roomsRoot);
             ConfigureStaticFlagsAndLodGroups();
@@ -1302,9 +1304,18 @@ namespace EndlessHallway.Editor
             // Structural Occluders + Occludees for crisp 60 FPS occlusion culling
             string[] occluderTokens = { "Wall_", "CorridorFloor", "CorridorCeiling", "RoomFloor", "RoomCeiling", "LobbyFloor", "LobbyCeiling", "AtticFloor", "AtticWall", "RoofSlope", "Junction_", "StairWall", "StairCeiling" };
 
+            // Door hinges, elevator door panels and the attic door move at runtime: never batch them.
+            List<Transform> movingRoots = EndlessHallway.EditorTools.DoorAnimationFixer.CollectMovingRoots();
+
             foreach (Renderer r in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (r == null) continue;
+                if (EndlessHallway.EditorTools.DoorAnimationFixer.IsUnderMovingRoot(r.transform, movingRoots))
+                {
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.OccludeeStatic);
+                    continue;
+                }
+
                 string gname = r.gameObject.name;
                 bool isOccluder = occluderTokens.Any(t => gname.StartsWith(t));
                 if (isOccluder)

@@ -36,7 +36,7 @@ namespace EndlessHallway.Editor
             Transform cinematicRoot = systemsRoot.transform.Find("OpeningCinematic");
             if (cinematicRoot == null)
             {
-                Debug.LogError("[MainMenuSetup] 'OpeningCinematic' not found under '--- SYSTEMS ---'. Run OpeningCinematicSetupEditor first.");
+                Debug.LogError("[MainMenuSetup] 'OpeningCinematic' not found under '--- SYSTEMS ---'. It holds the MainMenuController and the story CinematicIntroDirector.");
                 return;
             }
 

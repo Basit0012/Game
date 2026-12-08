@@ -126,11 +126,12 @@ namespace EndlessHallway.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator O01_MainMenuNewGameStartsCinematicWithLockedControlsAndBlenderExterior()
+        public IEnumerator O01_MainMenuNewGameStartsStoryPrologueWithLockedControls()
         {
-            Assert.That(_intro.ExteriorStageRoot, Is.Not.Null, "Blender MarrowPoint exterior stage must be wired.");
-            Assert.That(_intro.Shots.Length, Is.GreaterThanOrEqualTo(5), "Cinematic shots must be configured.");
-            Assert.That(_intro.AudioCues.Length, Is.GreaterThanOrEqualTo(6), "Synchronized audio cues must be wired.");
+            Assert.That(_intro.ExteriorStageRoot, Is.Not.Null, "Menu exterior backdrop must be wired.");
+            Assert.That(_intro.Story, Is.Not.Null, "OpeningStory must load from Resources/Story/OpeningStory.");
+            Assert.That(_intro.Story.pages.Length, Is.GreaterThanOrEqualTo(10), "Story prologue pages must be configured.");
+            Assert.That(_intro.Story.lullaby, Is.Not.Null, "The lori (lullaby) clip must be wired.");
 
             _menu.OpenMenu();
             yield return null;
@@ -141,11 +142,11 @@ namespace EndlessHallway.Tests.PlayMode
             yield return null;
 
             Assert.That(_menu.IsOpen, Is.False, "Menu must close after pressing New Game.");
-            Assert.That(_intro.IsPlaying, Is.True, "New Game must start the opening cinematic.");
-            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.True, "Exterior Blender stage must render at start of intro.");
+            Assert.That(_intro.IsPlaying, Is.True, "New Game must start the story prologue.");
+            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.False, "Story plays on a dark screen; the exterior backdrop must hide.");
             Assert.That(_player.MovementLocked, Is.True, "Player movement must stay locked during cinematic.");
             Assert.That(_interaction.IsInteractionEnabled, Is.False, "Player interaction must be disabled during cinematic.");
-            Assert.That(_cameraHorror.enabled, Is.False, "CameraHorrorController must pause during intro camera glides.");
+            Assert.That(_cameraHorror.enabled, Is.False, "CameraHorrorController must pause during the story prologue.");
         }
 
         [UnityTest]
