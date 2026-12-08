@@ -113,6 +113,7 @@ namespace EndlessHallway.Progression
             {
                 loopManager.OnLoopStarted += HandleLoopStarted;
                 loopManager.OnFinalLoopReadyForAttic += HandleAtticReady;
+                loopManager.OnNewGameStarted += HandleNewGameStarted;
             }
         }
 
@@ -122,6 +123,7 @@ namespace EndlessHallway.Progression
             {
                 loopManager.OnLoopStarted -= HandleLoopStarted;
                 loopManager.OnFinalLoopReadyForAttic -= HandleAtticReady;
+                loopManager.OnNewGameStarted -= HandleNewGameStarted;
             }
         }
 
@@ -160,6 +162,18 @@ namespace EndlessHallway.Progression
 
         private void HandleAtticReady()
         {
+            SaveCheckpointIfPlaying();
+        }
+
+        /// <summary>A new run forgets the last run's discoveries and play time.</summary>
+        private void HandleNewGameStarted()
+        {
+            if (_checkpoint != null && _checkpoint.storyFlags != null && _checkpoint.storyFlags.Count > 0)
+            {
+                _checkpoint.storyFlags.Clear();
+            }
+
+            _playTimeSeconds = 0f;
             SaveCheckpointIfPlaying();
         }
 
@@ -224,12 +238,26 @@ namespace EndlessHallway.Progression
             return true;
         }
 
-        public void SetStoryFlag(string flag)
+        /// <summary>
+        /// Records a story discovery (a notebook page, a clue). With persist, the checkpoint is
+        /// written straight away so the discovery survives quitting mid-loop.
+        /// </summary>
+        public void SetStoryFlag(string flag, bool persist = true)
         {
             if (string.IsNullOrEmpty(flag)) return;
             _checkpoint ??= loopManager != null ? GameSaveData.FromSnapshot(loopManager.CaptureProgress()) : new GameSaveData();
+            bool isNew = !_checkpoint.HasFlag(flag);
             _checkpoint.SetFlag(flag);
+            if (persist && isNew)
+            {
+                SaveCheckpoint();
+            }
         }
+
+        public System.Collections.Generic.IReadOnlyList<string> StoryFlags =>
+            _checkpoint != null && _checkpoint.storyFlags != null
+                ? _checkpoint.storyFlags
+                : (System.Collections.Generic.IReadOnlyList<string>)Array.Empty<string>();
 
         public bool HasStoryFlag(string flag)
         {

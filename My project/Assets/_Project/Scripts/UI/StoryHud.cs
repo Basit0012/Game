@@ -332,6 +332,16 @@ namespace EndlessHallway.UI
             objective.anchoredPosition = new Vector2(56f, -48f);
             _objective = objective.gameObject.AddComponent<CanvasGroup>();
             _objective.alpha = 0f;
+
+            // Soft shade behind the objective so it stays readable over lit noticeboards and lamps.
+            RectTransform shade = MenuWidgets.CreateRect("Backing", objective, Vector2.zero, new Vector2(820f, 150f));
+            shade.anchorMin = shade.anchorMax = new Vector2(0f, 1f);
+            shade.pivot = new Vector2(0.5f, 0.5f);
+            shade.anchoredPosition = new Vector2(250f, -30f);
+            Image shadeImage = shade.gameObject.AddComponent<Image>();
+            shadeImage.sprite = CreateSoftEllipseSprite();
+            shadeImage.color = new Color(0f, 0f, 0f, 0.55f);
+            shadeImage.raycastTarget = false;
             Text eyebrow = MenuWidgets.CreateText("Label", objective, "OBJECTIVE", theme.UiFont, 13, MenuTheme.EyebrowColor, new Vector2(0f, 0f), new Vector2(640f, 20f), TextAnchor.UpperLeft);
             Anchor(eyebrow.rectTransform, 0f);
             _objectiveText = MenuWidgets.CreateText("Text", objective, string.Empty, theme.BodyFont, 21, MenuTheme.BodyColor, Vector2.zero, new Vector2(640f, 56f), TextAnchor.UpperLeft);

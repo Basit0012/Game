@@ -14,6 +14,15 @@ namespace EndlessHallway.Story
         [TextArea(1, 3)] public string objective;
         [Tooltip("Daniel's thought when the chapter begins. Shown as narration, not speech.")]
         [TextArea(1, 3)] public string arrivalLine;
+
+        [Header("Imogen's case notebook")]
+        [Tooltip("Date line at the top of this loop's notebook page.")]
+        public string notebookDate;
+        [Tooltip("Imogen's entry. Revealed in the desk notebook from this loop on, and saved once read.")]
+        [TextArea(3, 8)] public string notebookEntry;
+
+        public string NotebookFlag => ChapterCatalog.NotebookFlagFor(loop);
+        public bool HasNotebookPage => !string.IsNullOrWhiteSpace(notebookEntry);
     }
 
     /// <summary>Objective text for a finale stage.</summary>
@@ -34,6 +43,9 @@ namespace EndlessHallway.Story
     {
         public const string ResourcePath = "Story/Chapters";
         public const string DanielSpeaker = "DANIEL";
+        public const string NotebookFlagPrefix = "notebook_page_";
+
+        public static string NotebookFlagFor(int loop) => NotebookFlagPrefix + loop;
 
         public ChapterInfo[] chapters = Array.Empty<ChapterInfo>();
         public ChapterInfo attic = new ChapterInfo();
@@ -120,7 +132,46 @@ namespace EndlessHallway.Story
 
         private static ChapterInfo Make(int loop, string numeral, string title, string objective, string line)
         {
-            return new ChapterInfo { loop = loop, numeral = numeral, title = title, objective = objective, arrivalLine = line };
+            ChapterInfo chapter = new ChapterInfo { loop = loop, numeral = numeral, title = title, objective = objective, arrivalLine = line };
+            if (loop >= 1 && loop <= DefaultNotebook.Length)
+            {
+                chapter.notebookDate = DefaultNotebook[loop - 1][0];
+                chapter.notebookEntry = DefaultNotebook[loop - 1][1];
+            }
+
+            return chapter;
         }
+
+        /// <summary>Fills notebook fields that are still empty, keeping any text a writer changed.</summary>
+        public bool FillMissingNotebookPages()
+        {
+            bool changed = false;
+            for (int i = 0; i < chapters.Length; i++)
+            {
+                ChapterInfo chapter = chapters[i];
+                if (chapter == null || chapter.loop < 1 || chapter.loop > DefaultNotebook.Length) continue;
+                if (string.IsNullOrWhiteSpace(chapter.notebookEntry))
+                {
+                    chapter.notebookDate = DefaultNotebook[chapter.loop - 1][0];
+                    chapter.notebookEntry = DefaultNotebook[chapter.loop - 1][1];
+                    changed = true;
+                }
+            }
+
+            return changed;
+        }
+
+        // Imogen Hale's case notes, one page per loop. Canon lives in Documentation/StoryBible.md.
+        private static readonly string[][] DefaultNotebook =
+        {
+            new[] { "3 OCTOBER 1974", "Claim 4471-M. Eleven residents of Marrow Point reported missing since 1951. No forced entry. No bodies. The owner, Aurelio Marrow, says they \"checked out\". He keeps a ledger he will not show me." },
+            new[] { "7 OCTOBER 1974", "Room 4B is ours for as long as the claim runs. Daniel jokes that the hallway is longer every night. I measured it. Sixty metres on Monday. Sixty-one tonight." },
+            new[] { "11 OCTOBER 1974", "The lobby board has eleven pins, one for each missing name. The night clerk adds none and removes none. This morning I counted twelve. By lunch there were eleven again." },
+            new[] { "14 OCTOBER 1974", "Rain. I hummed the lori for Dan until he slept. Afterwards I heard it again from the corridor, one beat behind me, as if someone were learning it." },
+            new[] { "18 OCTOBER 1974", "The lobby phone rang three times at two in the morning. Nobody on the line, only rain. Marrow says the phone is not connected. I checked. It is not." },
+            new[] { "21 OCTOBER 1974", "The rule, as near as I can tell: the building changes one thing and waits to see if you notice. If you notice, turn back. If you walk past it, it keeps you." },
+            new[] { "24 OCTOBER 1974", "I found the ledger in the attic. Every name has a room, a date, and a second column: the one who walked away. The newest line was still wet. It was not a name I knew yet." },
+            new[] { "26 OCTOBER 1974", "If you are reading this, Dan, you came back. Don't look for me in the rooms. Look at whatever follows you. It is only as heavy as you let it be. — I." },
+        };
     }
 }

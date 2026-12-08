@@ -33,6 +33,7 @@ namespace EndlessHallway.Player
         private Button _resumeButton;
         private Button _restartCheckpointButton;
         private Button _settingsButton;
+        private Button _notesButton;
         private Button _mainMenuButton;
         private Button _quitButton;
 
@@ -42,6 +43,7 @@ namespace EndlessHallway.Player
         public Button ResumeButton => _resumeButton;
         public Button RestartCheckpointButton => _restartCheckpointButton;
         public Button SettingsButton => _settingsButton;
+        public Button NotesButton => _notesButton;
         public Button MainMenuButton => _mainMenuButton;
         public Button QuitButton => _quitButton;
 
@@ -84,7 +86,9 @@ namespace EndlessHallway.Player
                 || MainMenuController.IsAnyMenuOpen
                 || Time.unscaledTime < CinematicIntroDirector.SuppressPauseUntilRealtime
                 || SettingsMenuView.IsAnyOpen
-                || SettingsMenuView.LastClosedFrame == Time.frameCount)
+                || SettingsMenuView.LastClosedFrame == Time.frameCount
+                || NotebookView.IsAnyOpen
+                || NotebookView.LastClosedFrame == Time.frameCount)
             {
                 return;
             }
@@ -176,6 +180,12 @@ namespace EndlessHallway.Player
                 settings.Close();
             }
 
+            NotebookView notes = FindFirstObjectByType<NotebookView>();
+            if (notes != null && notes.IsOpen)
+            {
+                notes.Close();
+            }
+
             SetUiVisible(false);
             Time.timeScale = _previousTimeScale > 0f ? _previousTimeScale : 1f;
             loopManager?.SetGameplayPaused(false);
@@ -258,6 +268,26 @@ namespace EndlessHallway.Player
             });
         }
 
+        /// <summary>Opens Imogen's notebook on the pages found so far in this run.</summary>
+        public void OpenNotes()
+        {
+            if (!_isPaused)
+            {
+                return;
+            }
+
+            SetPanelVisible(false);
+            var pages = EndlessHallway.Story.CaseNotebook.GetReadPages();
+            NotebookView.GetOrCreate().Open(pages, pages.Count - 1, false, () =>
+            {
+                if (_isPaused)
+                {
+                    SetPanelVisible(true);
+                    SelectFirstButton();
+                }
+            });
+        }
+
         /// <summary>
         /// Leaves the run for the title screen. The checkpoint at the start of this loop is kept,
         /// so CONTINUE picks up from there.
@@ -329,18 +359,19 @@ namespace EndlessHallway.Player
             MenuTheme theme = MenuTheme.FromScene();
             _canvas = MenuWidgets.CreateOverlayCanvas("PauseMenuCanvas", CanvasSortingOrder, transform);
             MenuWidgets.CreateBackdrop(_canvas.transform, 0.66f);
-            _panel = MenuWidgets.CreatePanel("PausePanel", _canvas.transform, new Vector2(620f, 620f), theme);
+            _panel = MenuWidgets.CreatePanel("PausePanel", _canvas.transform, new Vector2(620f, 700f), theme);
 
-            MenuWidgets.CreateText("Eyebrow", _panel, "MARROW POINT ARCHIVE", theme.UiFont, 13, MenuTheme.EyebrowColor, new Vector2(0f, 270f), new Vector2(540f, 24f));
-            MenuWidgets.CreateText("Title", _panel, "PAUSED", theme.DisplayFont, 40, MenuTheme.TitleColor, new Vector2(0f, 228f), new Vector2(540f, 54f));
-            MenuWidgets.CreateDivider(_panel, new Vector2(0f, 192f), 310f);
+            MenuWidgets.CreateText("Eyebrow", _panel, "MARROW POINT ARCHIVE", theme.UiFont, 13, MenuTheme.EyebrowColor, new Vector2(0f, 312f), new Vector2(540f, 24f));
+            MenuWidgets.CreateText("Title", _panel, "PAUSED", theme.DisplayFont, 40, MenuTheme.TitleColor, new Vector2(0f, 270f), new Vector2(540f, 54f));
+            MenuWidgets.CreateDivider(_panel, new Vector2(0f, 234f), 310f);
 
             Vector2 size = new Vector2(440f, 52f);
-            _resumeButton = MenuWidgets.CreateButton("Btn_Resume", _panel, "RESUME", new Vector2(0f, 140f), size, theme, Resume);
-            _restartCheckpointButton = MenuWidgets.CreateButton("Btn_RestartCheckpoint", _panel, "RESTART CHECKPOINT", new Vector2(0f, 76f), size, theme, RestartCheckpoint);
-            _settingsButton = MenuWidgets.CreateButton("Btn_Settings", _panel, "SETTINGS", new Vector2(0f, 12f), size, theme, OpenSettings);
-            _mainMenuButton = MenuWidgets.CreateButton("Btn_MainMenu", _panel, "QUIT TO MAIN MENU", new Vector2(0f, -52f), size, theme, QuitToMainMenu);
-            _quitButton = MenuWidgets.CreateButton("Btn_Quit", _panel, "QUIT GAME", new Vector2(0f, -116f), size, theme, QuitGame);
+            _resumeButton = MenuWidgets.CreateButton("Btn_Resume", _panel, "RESUME", new Vector2(0f, 180f), size, theme, Resume);
+            _restartCheckpointButton = MenuWidgets.CreateButton("Btn_RestartCheckpoint", _panel, "RESTART CHECKPOINT", new Vector2(0f, 116f), size, theme, RestartCheckpoint);
+            _notesButton = MenuWidgets.CreateButton("Btn_Notes", _panel, "NOTES", new Vector2(0f, 52f), size, theme, OpenNotes);
+            _settingsButton = MenuWidgets.CreateButton("Btn_Settings", _panel, "SETTINGS", new Vector2(0f, -12f), size, theme, OpenSettings);
+            _mainMenuButton = MenuWidgets.CreateButton("Btn_MainMenu", _panel, "QUIT TO MAIN MENU", new Vector2(0f, -76f), size, theme, QuitToMainMenu);
+            _quitButton = MenuWidgets.CreateButton("Btn_Quit", _panel, "QUIT GAME", new Vector2(0f, -140f), size, theme, QuitGame);
 
             MenuWidgets.CreateText(
                 "Controls",
@@ -349,7 +380,7 @@ namespace EndlessHallway.Player
                 theme.UiFont,
                 14,
                 MenuTheme.MutedColor,
-                new Vector2(0f, -190f),
+                new Vector2(0f, -212f),
                 new Vector2(540f, 44f));
             MenuWidgets.CreateText(
                 "CheckpointNote",
@@ -358,7 +389,7 @@ namespace EndlessHallway.Player
                 theme.BodyFont,
                 16,
                 MenuTheme.MutedColor,
-                new Vector2(0f, -250f),
+                new Vector2(0f, -270f),
                 new Vector2(540f, 26f));
 
             _canvas.gameObject.SetActive(false);
