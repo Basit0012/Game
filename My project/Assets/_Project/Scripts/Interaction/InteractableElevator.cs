@@ -35,8 +35,8 @@ namespace EndlessHallway.Interaction
     {
         [SerializeField] private Transform leftDoor;
         [SerializeField] private Transform rightDoor;
-        [SerializeField] private float slideOffset = 0.68f;
-        [SerializeField] private float slideSpeed = 2.4f;
+        [Tooltip("Width each scissor gate leaf folds down to when fully open (metres).")]
+        [SerializeField, Min(0.02f)] private float foldedLeafWidth = 0.13f;
         [SerializeField] private Light cabinLight;
         [SerializeField] private AudioClip bellDingClip;
         [SerializeField] private AudioClip doorSlideClip;
@@ -64,6 +64,10 @@ namespace EndlessHallway.Interaction
         private AudioSource _humSource;
         private Vector3 _leftClosedPos;
         private Vector3 _rightClosedPos;
+        private Vector3 _leftClosedScale;
+        private Vector3 _rightClosedScale;
+        private float _gate01;
+        private float _stateTime;
         private bool _isOpen;
         private bool _cabinAtFloor;
         private ElevatorState _state;
@@ -83,6 +87,18 @@ namespace EndlessHallway.Interaction
         public float ArrivalSeconds => arrivalSeconds;
         public float RideSeconds => rideSeconds;
         public float DoorPhaseSeconds => doorPhaseSeconds;
+        /// <summary>0 = gate shut, 1 = gate folded fully open (eased, as drawn).</summary>
+        public float GateOpen01 => Mathf.SmoothStep(0f, 1f, _gate01);
+        /// <summary>0..1 through the current Arriving or Riding journey; 0 in every other state.</summary>
+        public float JourneyProgress01
+        {
+            get
+            {
+                if (_state == ElevatorState.Arriving) return arrivalSeconds > 0f ? Mathf.Clamp01(_stateTime / arrivalSeconds) : 1f;
+                if (_state == ElevatorState.Riding) return rideSeconds > 0f ? Mathf.Clamp01(_stateTime / rideSeconds) : 1f;
+                return 0f;
+            }
+        }
 
         /// <summary>Prompt for the exterior call button (this component's own collider).</summary>
         public string PromptText => ExteriorPrompt;
@@ -125,8 +141,16 @@ namespace EndlessHallway.Interaction
             _audioSource.spatialBlend = 1f;
             _audioSource.playOnAwake = false;
 
-            if (leftDoor != null) _leftClosedPos = leftDoor.localPosition;
-            if (rightDoor != null) _rightClosedPos = rightDoor.localPosition;
+            if (leftDoor != null)
+            {
+                _leftClosedPos = leftDoor.localPosition;
+                _leftClosedScale = leftDoor.localScale;
+            }
+            if (rightDoor != null)
+            {
+                _rightClosedPos = rightDoor.localPosition;
+                _rightClosedScale = rightDoor.localScale;
+            }
 
             _cabinAtFloor = cabinStartsAtFloor;
             _state = _cabinAtFloor ? ElevatorState.Closed : ElevatorState.Away;
@@ -150,16 +174,43 @@ namespace EndlessHallway.Interaction
 
         private void Update()
         {
-            if (leftDoor != null)
+            if (_state == ElevatorState.Arriving || _state == ElevatorState.Riding)
             {
-                Vector3 targetL = _isOpen ? _leftClosedPos - Vector3.forward * slideOffset : _leftClosedPos;
-                leftDoor.localPosition = Vector3.Lerp(leftDoor.localPosition, targetL, Time.deltaTime * slideSpeed);
+                _stateTime += Time.deltaTime;
             }
-            if (rightDoor != null)
+
+            float target = _isOpen ? 1f : 0f;
+            float step = doorPhaseSeconds > 0f ? Time.deltaTime / doorPhaseSeconds : 1f;
+            _gate01 = Mathf.MoveTowards(_gate01, target, step);
+            ApplyGatePose();
+        }
+
+        /// <summary>
+        /// Draws the two scissor-gate leaves. Each leaf keeps its outer edge against the brass jamb
+        /// and concertinas its leading edge back toward it, so the lattice visibly folds as it opens.
+        /// </summary>
+        private void ApplyGatePose()
+        {
+            float eased = Mathf.SmoothStep(0f, 1f, _gate01);
+            bool moving = _gate01 > 0f && _gate01 < 1f;
+            // Old steel on a worn track: a small rattle while the leaves travel.
+            float rattle = moving ? Mathf.Sin(Time.time * 47f) * 0.004f : 0f;
+            PoseLeaf(leftDoor, _leftClosedPos, _leftClosedScale, -1f, eased, rattle);
+            PoseLeaf(rightDoor, _rightClosedPos, _rightClosedScale, 1f, eased, rattle);
+        }
+
+        private void PoseLeaf(Transform leaf, Vector3 closedPos, Vector3 closedScale, float jambSide, float eased, float rattle)
+        {
+            if (leaf == null)
             {
-                Vector3 targetR = _isOpen ? _rightClosedPos + Vector3.forward * slideOffset : _rightClosedPos;
-                rightDoor.localPosition = Vector3.Lerp(rightDoor.localPosition, targetR, Time.deltaTime * slideSpeed);
+                return;
             }
+
+            float closedWidth = Mathf.Abs(closedScale.z);
+            float jambEdge = closedPos.z + jambSide * closedWidth * 0.5f;
+            float width = Mathf.Lerp(closedWidth, Mathf.Min(foldedLeafWidth, closedWidth), eased) + rattle;
+            leaf.localPosition = new Vector3(closedPos.x, closedPos.y, jambEdge - jambSide * width * 0.5f);
+            leaf.localScale = new Vector3(closedScale.x, closedScale.y, Mathf.Sign(closedScale.z == 0f ? 1f : closedScale.z) * width);
         }
 
         /// <summary>The exterior call button.</summary>
@@ -236,14 +287,8 @@ namespace EndlessHallway.Interaction
 
             if (immediate)
             {
-                if (leftDoor != null)
-                {
-                    leftDoor.localPosition = _isOpen ? _leftClosedPos - Vector3.forward * slideOffset : _leftClosedPos;
-                }
-                if (rightDoor != null)
-                {
-                    rightDoor.localPosition = _isOpen ? _rightClosedPos + Vector3.forward * slideOffset : _rightClosedPos;
-                }
+                _gate01 = open ? 1f : 0f;
+                ApplyGatePose();
             }
         }
 
@@ -267,8 +312,9 @@ namespace EndlessHallway.Interaction
             Vector3 left = parent != null ? parent.TransformPoint(_leftClosedPos) : _leftClosedPos;
             Vector3 right = parent != null ? parent.TransformPoint(_rightClosedPos) : _rightClosedPos;
             Vector3 center = (left + right) * 0.5f;
-            float halfSpan = Mathf.Abs(right.z - left.z) * 0.5f + Mathf.Abs(leftDoor.lossyScale.z) * 0.5f;
-            Vector3 halfExtents = new Vector3(0.08f, Mathf.Abs(leftDoor.lossyScale.y) * 0.5f, halfSpan);
+            Vector3 parentScale = parent != null ? parent.lossyScale : Vector3.one;
+            float halfSpan = Mathf.Abs(right.z - left.z) * 0.5f + Mathf.Abs(_leftClosedScale.z * parentScale.z) * 0.5f;
+            Vector3 halfExtents = new Vector3(0.08f, Mathf.Abs(_leftClosedScale.y * parentScale.y) * 0.5f, halfSpan);
 
             int count = Physics.OverlapBoxNonAlloc(center, halfExtents, _overlapBuffer, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore);
             for (int i = 0; i < count; i++)
@@ -409,6 +455,7 @@ namespace EndlessHallway.Interaction
                 return;
             }
             _state = state;
+            _stateTime = 0f;
             if (state != ElevatorState.Arriving && state != ElevatorState.Riding)
             {
                 ApplyCabinLight();

@@ -279,6 +279,93 @@ namespace EndlessHallway.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator E09_GateFoldsOpenAndTheShaftShowsWhileTheCabinIsAway()
+        {
+            yield return Setup();
+            ElevatorMotionEffects fx = Object.FindFirstObjectByType<ElevatorMotionEffects>();
+            Assert.IsNotNull(fx, "Elevator motion effects are installed.");
+            yield return null;
+            Assert.IsTrue(fx.IsAwayShaftVisible, "With the cabin away, the empty shaft is behind the gate.");
+            Assert.AreEqual(-65f, fx.NeedleAngle, 0.5f, "The dial points at a far floor.");
+
+            Transform leftLeaf = GameObject.Find("--- ELEVATOR ---/VintageSovietElevator/GateDoor_Left").transform;
+            float closedWidth = Mathf.Abs(leftLeaf.localScale.z);
+
+            _elevator.PressCallButton();
+            float halfway = 0f;
+            while (_elevator.State == ElevatorState.Arriving)
+            {
+                if (_elevator.JourneyProgress01 > 0.3f && _elevator.JourneyProgress01 < 0.6f) halfway = fx.NeedleAngle;
+                yield return null;
+            }
+            Assert.Greater(halfway, -65f, "The needle sweeps toward Floor 2 as the cabin comes down.");
+            Assert.Less(halfway, 0f);
+
+            // Mid-fold: the leaf is narrower than closed but not yet folded.
+            float t = 0f;
+            while (_elevator.GateOpen01 < 0.5f && t < 2f) { t += Time.deltaTime; yield return null; }
+            float midWidth = Mathf.Abs(leftLeaf.localScale.z);
+            Assert.Less(midWidth, closedWidth - 0.05f, "The gate leaf concertinas while opening.");
+
+            yield return WaitForState(ElevatorState.Open, Door + 2f);
+            yield return null;
+            Assert.AreEqual(0.13f, Mathf.Abs(leftLeaf.localScale.z), 0.01f, "Fully open, the leaf is folded to its stack width.");
+            Assert.IsFalse(fx.IsShaftVisible, "The cabin is here: no shaft drawn.");
+            Assert.AreEqual(0f, fx.NeedleAngle, 0.5f, "The dial reads Floor 2.");
+
+            // The doorway is genuinely clear: a ray through it reaches the cabin.
+            Vector3 eye = new Vector3(-4.8f, 1.0f, -1.0f);
+            Assert.IsTrue(Physics.Raycast(eye, Vector3.left, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore));
+            Assert.Less(hit.point.x, -8f, $"Ray should reach the cabin's back wall, hit {hit.collider.name}.");
+        }
+
+        [UnityTest]
+        public IEnumerator E10_TheShaftScrollsAndTheCameraRumblesDuringARide()
+        {
+            yield return Setup();
+            ElevatorMotionEffects fx = Object.FindFirstObjectByType<ElevatorMotionEffects>();
+            EndlessHallway.Lighting.CameraHorrorController cameraFx = Object.FindFirstObjectByType<EndlessHallway.Lighting.CameraHorrorController>();
+            Assert.IsNotNull(cameraFx);
+            _elevator.SetTimingsForTesting(Arrival, 2.5f, Door, Obstruction);
+
+            _elevator.PressCallButton();
+            yield return WaitForState(ElevatorState.Open, Arrival + Door + 2f);
+            Teleport(new Vector3(-7.4f, 0.1f, -1.0f));
+            yield return null;
+            _elevator.PressCabinButton();
+            yield return WaitForState(ElevatorState.Riding, Door + 1f);
+
+            while (_elevator.JourneyProgress01 < 0.3f) yield return null;
+            Assert.IsTrue(fx.IsRideShaftVisible, "The shaft passes the gate during the ride.");
+            Assert.IsTrue(fx.IsShakingCamera);
+            Assert.Greater(cameraFx.ExternalShakeMeters, 0f, "The camera rumbles while the player rides.");
+
+            float[] y0 = new float[3];
+            for (int i = 0; i < 3; i++) y0[i] = fx.BeamForTesting(i).localPosition.y;
+            for (int f = 0; f < 10; f++) yield return null;
+            bool moved = false;
+            for (int i = 0; i < 3; i++) moved |= Mathf.Abs(fx.BeamForTesting(i).localPosition.y - y0[i]) > 0.01f;
+            Assert.IsTrue(moved, "The shaft beams scroll past.");
+
+            // The shaft is outside the gate, so the cabin panel stays usable target-wise.
+            ElevatorButton south = _interior.Find(b => b.name == "CabinControlPanel");
+            Assert.AreSame(south, AimAt(new Vector3(-7.0f, 1.55f, -1.0f), south.GetComponent<Collider>()));
+
+            yield return WaitForState(ElevatorState.Open, 2.5f + Door + 2f);
+            yield return null;
+            Assert.IsFalse(fx.IsShaftVisible, "Arrived: the landing is back.");
+            Assert.AreEqual(0f, cameraFx.ExternalShakeMeters, "The rumble stops on arrival.");
+
+            foreach (Collider c in fx.GetComponentsInChildren<Collider>(true))
+            {
+                if (c.transform.IsChildOf(fx.transform) && c.transform.parent != null && c.transform.parent.name.StartsWith("ElevatorMotionFX"))
+                {
+                    Assert.IsFalse(c.enabled, $"Cosmetic {c.name} must not collide.");
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator E08_StaircaseStillDrivesTheLoopAndFinale()
         {
             yield return Setup();

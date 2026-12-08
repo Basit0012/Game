@@ -54,6 +54,7 @@ namespace EndlessHallway.Lighting
         private float _noiseSeedY;
 
         private float _impactIntensity;
+        private float _externalShakeMeters;
         private float _impactTiltSign = 1f;
         private float _currentFovDelta;
         private float _foldPulseRemaining;
@@ -165,7 +166,20 @@ namespace EndlessHallway.Lighting
             float jitterRoll = noiseX * config.MaxMicroJitterRotationDegrees * instability01;
             float jitterPitch = noiseY * (config.MaxMicroJitterRotationDegrees * 0.65f) * instability01;
 
-            // 5. Event micro-impact offset.
+            // 5. External rumble (e.g. a moving elevator cabin); 0 when nothing is shaking the player.
+            Vector3 rumblePos = Vector3.zero;
+            float rumbleRoll = 0f;
+            if (_externalShakeMeters > 0f)
+            {
+                float rt = Time.time * 23f;
+                rumblePos = new Vector3(
+                    (Mathf.PerlinNoise(_noiseSeedX + 7.1f, rt) - 0.5f) * 2f,
+                    (Mathf.PerlinNoise(_noiseSeedY + 3.3f, rt * 1.3f) - 0.5f) * 2f,
+                    0f) * _externalShakeMeters;
+                rumbleRoll = (Mathf.PerlinNoise(_noiseSeedX, rt * 0.7f) - 0.5f) * 2f * _externalShakeMeters * 40f;
+            }
+
+            // 6. Event micro-impact offset.
             Vector3 impactPos = new Vector3(0f, -config.MaxImpactOffsetMeters * _impactIntensity, 0f);
             float impactRoll = config.MaxImpactTiltDegrees * _impactIntensity * _impactTiltSign;
             float impactPitch = config.MaxImpactTiltDegrees * 0.55f * _impactIntensity;
@@ -183,8 +197,8 @@ namespace EndlessHallway.Lighting
 
             if (targetCamera != null)
             {
-                transform.localPosition = _baselineLocalPosition + new Vector3(0f, breathVert, 0f) + jitterPos + impactPos;
-                Quaternion offsetRot = Quaternion.Euler(breathPitch + jitterPitch + impactPitch, 0f, moveRoll + jitterRoll + impactRoll + foldRoll);
+                transform.localPosition = _baselineLocalPosition + new Vector3(0f, breathVert, 0f) + jitterPos + impactPos + rumblePos;
+                Quaternion offsetRot = Quaternion.Euler(breathPitch + jitterPitch + impactPitch, 0f, moveRoll + jitterRoll + impactRoll + foldRoll + rumbleRoll);
                 transform.localRotation = _baselineLocalRotation * offsetRot;
 
                 // Subtle, bounded FOV contraction with dread + transient impact compression.
@@ -198,6 +212,7 @@ namespace EndlessHallway.Lighting
 
         private void OnDisable()
         {
+            _externalShakeMeters = 0f;
             RestoreBaselineImmediate();
         }
 
@@ -232,6 +247,14 @@ namespace EndlessHallway.Lighting
             }
             if (director != null) tensionDirector = director;
         }
+
+        /// <summary>Sustained camera rumble in metres (clamped to 1.5 cm). Pass 0 to stop.</summary>
+        public void SetExternalShake(float metres)
+        {
+            _externalShakeMeters = Mathf.Clamp(metres, 0f, 0.015f);
+        }
+
+        public float ExternalShakeMeters => _externalShakeMeters;
 
         public void TriggerImpact(float normalizedStrength = 0.5f)
         {

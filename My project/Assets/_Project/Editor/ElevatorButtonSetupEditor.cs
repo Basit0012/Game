@@ -16,6 +16,8 @@ namespace EndlessHallway.EditorTools
         private const string PortalRoot = ElevatorRoot + "/__ElevUpgrade_Portal/Elev_PortalAndCabin";
         private const string HumClipPath = "Assets/_Project/Art/DownloadedAssets/08_Audio/Ambience/Kenney_SciFi_Sounds/Audio/engineCircular_002.ogg";
 
+        private const string ShaftTexturePath = "Assets/_Project/Art/DownloadedAssets/07_Textures/PBR/dirty_concrete/dirty_concrete_diff_2k.png";
+
         [MenuItem("Endless Hallway/Setup Elevator Buttons")]
         public static void Setup()
         {
@@ -46,6 +48,21 @@ namespace EndlessHallway.EditorTools
                 hum.objectReferenceValue = clip;
                 so.ApplyModifiedProperties();
             }
+
+            ElevatorMotionEffects fx = root.GetComponent<ElevatorMotionEffects>();
+            if (fx == null)
+            {
+                fx = Undo.AddComponent<ElevatorMotionEffects>(root);
+            }
+            var fxSo = new SerializedObject(fx);
+            fxSo.FindProperty("elevator").objectReferenceValue = controller;
+            fxSo.FindProperty("elevatorRoot").objectReferenceValue = root.transform;
+            SerializedProperty tex = fxSo.FindProperty("shaftTexture");
+            if (tex.objectReferenceValue == null)
+            {
+                tex.objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ShaftTexturePath);
+            }
+            fxSo.ApplyModifiedProperties();
 
             EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log($"[ElevatorSetup] Wired {wired} elevator panel(s) to {controller.name}.");
