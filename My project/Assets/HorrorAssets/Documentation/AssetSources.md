@@ -27,7 +27,88 @@ Added in milestone M1 below. Each entry gives the original URL, author, licence,
 attribution, download date, the game copy under `Assets/HorrorAssets/`, the archive copy under
 `D:\Unity-Game\My project\Downloaded Assets\HorrorAssets\`, and how the asset is used.
 
-_(none yet)_
+### Mixkit sound effects (59 files, downloaded 2026-12-09)
+
+- **Licence:** Mixkit Sound Effects Free License, read at https://mixkit.co/license/#sfxFree on 2026-12-09.
+  - Video games and commercial use are allowed. No attribution is required.
+  - Not allowed: redistributing a sound on its own (as stock, in a tool or template), claiming it as your own, or registering it with Content ID.
+  - A paraphrase of the terms is saved beside the originals.
+- **Author:** Mixkit (Envato), as published on mixkit.co. Each file's download URL comes from its id: `https://assets.mixkit.co/active_storage/sfx/<id>/<id>.wav`.
+- **Archive (untouched masters):** `D:\Unity-Game\My project\Downloaded Assets\HorrorAssets\Audio\Mixkit\<Category>\mixkit-<id>.wav`, plus `LICENSE_Mixkit_Sound_Effects_Free_License.txt` and `sources.tsv`.
+- **Game copies:** `Assets/HorrorAssets/Audio/<Category>/<Name>.wav`.
+  - All are 16-bit PCM; 24-bit masters were TPDF-dithered.
+  - 3D sources and long textural beds were downmixed to mono. `Ambience_Horror_Bed_01` uses the left channel because its mono sum cancelled.
+  - Music, jumpscares, short transitions and the rain/thunder stay stereo.
+- **Import:** `Editor/HorrorAudioImportPostprocessor.cs` sets Vorbis for every clip:
+  - under 5 s: decompress on load;
+  - 5–20 s: compressed in memory;
+  - over 20 s: streaming.
+- **Peaks:** checked with numpy. No sustained clipping; three files have 1–4 isolated full-scale samples.
+- **Not downloaded:** ids 1143 (Cinematic whoosh deep impact) and 788 (Big cinematic impact). The WAV URL returned HTTP 403, so they were skipped.
+
+| Game file | Mixkit id | Mixkit title | Length | Ch | Peak dBFS |
+|---|---|---|---|---|---|
+| `Doors/Door_Wood_CreakOpen_01.wav` | 195 | Creaky door open | 2.68 s | 1 | -0.33 |
+| `Doors/Door_Wood_SlowScaryOpen_01.wav` | 190 | Scary wooden door opening | 3.52 s | 1 | -0.0 |
+| `Doors/Door_Wood_CreakClose_01.wav` | 189 | Creaky closing wood door | 2.4 s | 1 | -0.17 |
+| `Doors/Door_Wood_CreakOpenClose_01.wav` | 199 | Creaking door open and close | 5.95 s | 1 | -0.09 |
+| `Doors/Door_Wood_Slam_01.wav` | 194 | Slamming a door | 1.69 s | 1 | -1.56 |
+| `Doors/Door_Wood_HardShut_01.wav` | 196 | Door hard shut | 0.46 s | 1 | -0.09 |
+| `Doors/Door_Lock_OldMechanism_01.wav` | 187 | Old medieval door lock | 5.21 s | 1 | -4.6 |
+| `Doors/Door_Lock_KeyTurn_01.wav` | 2842 | Door key in door lock | 2.52 s | 1 | -1.1 |
+| `Doors/Door_Knock_ThickWood_01.wav` | 197 | Knocking on a thick wooden door | 1.15 s | 1 | -0.09 |
+| `Doors/Door_Wood_WindCreak_01.wav` | 1163 | Door creak opened by the wind | 4.5 s | 1 | -0.6 |
+| `Building/Floor_Wood_Creak_01.wav` | 337 | Wooden floorboard creak | 1.02 s | 1 | -1.01 |
+| `Building/Building_Wood_Groan_01.wav` | 3076 | Ship hull creak | 7.87 s | 1 | -2.36 |
+| `Building/Furniture_Wood_Scrape_01.wav` | 3157 | Creaky wooden scrap | 2.0 s | 1 | -2.17 |
+| `Building/Furniture_Chair_Squeak_01.wav` | 1016 | Chair seat wood squeak | 0.65 s | 1 | -6.95 |
+| `Building/Wall_Wood_HardKnock_01.wav` | 2182 | Wood hard hit | 0.42 s | 1 | -1.96 |
+| `Building/Wall_Knock_SubBass_01.wav` | 2300 | Knocking sub bass | 3.0 s | 1 | -0.3 |
+| `Building/Electric_Buzz_Glitch_01.wav` | 2594 | Electric buzz glitch | 1.02 s | 1 | -0.3 |
+| `Building/Electric_Glitch_Small_01.wav` | 2595 | Small electric glitch | 1.02 s | 1 | -0.3 |
+| `Building/Electric_Static_Crackle_01.wav` | 1455 | Static electric crackles | 1.9 s | 1 | -1.04 |
+| `Building/Electric_LowHum_Loop_01.wav` | 2132 | Low electricity humming | 19.2 s | 1 | -3.14 |
+| `Building/Electric_Buzz_02.wav` | 910 | Electricity buzz | 12.35 s | 1 | -14.45 |
+| `Building/Clock_Pendulum_Old_Loop_01.wav` | 1072 | Old clock pendulum ticking | 60.0 s | 1 | -5.96 |
+| `Building/Clock_Old_HourStrike_01.wav` | 1071 | Old big clock hour | 26.87 s | 1 | -0.09 |
+| `Ambient/Rain_CalmNight_Loop_01.wav` | 1252 | Intense rain in a calm night | 12.17 s | 2 | -2.86 |
+| `Ambient/Rain_Light_Loop_01.wav` | 2393 | Light rain loop | 15.0 s | 2 | 0.0 |
+| `Ambient/Thunder_Single_Mid_01.wav` | 1298 | Mid strength single thunder | 10.5 s | 2 | -0.09 |
+| `Ambient/Thunder_Distant_01.wav` | 1278 | Distant thunder explosion | 13.38 s | 2 | -1.52 |
+| `Ambient/Thunder_DeepRumble_01.wav` | 1296 | Thunder deep rumble | 18.17 s | 2 | -0.1 |
+| `Ambient/Wind_ColdInterior_Loop_01.wav` | 1172 | Wind cold interior | 26.24 s | 1 | -9.87 |
+| `Ambient/Wind_HowlInterior_01.wav` | 1275 | Abstract wind howl interior | 29.01 s | 1 | -16.88 |
+| `Ambient/RoomTone_Dark_Loop_01.wav` | 3081 | Dark cinematic room tone | 75.0 s | 1 | -1.0 |
+| `Ambient/Ambience_Horror_Bed_01.wav` | 2482 | Horror ambience | 82.14 s | 1 | -2.77 |
+| `Footsteps/Footsteps_Distant_Tunnel_Loop_01.wav` | 543 | Footsteps in a tunnel loop | 8.14 s | 1 | -3.17 |
+| `Whispers/Whisper_Voices_Murmur_01.wav` | 302 | Male conspiracy voices whispers | 7.78 s | 1 | 0.0 |
+| `Supernatural/Drone_Terror_Loop_01.wav` | 2749 | Drone terror ambience | 89.84 s | 1 | -0.26 |
+| `Supernatural/Radio_TerrorFrequency_01.wav` | 2566 | Terror radio frequency | 25.76 s | 1 | -3.7 |
+| `Supernatural/Radio_CreepyTransmission_01.wav` | 2565 | Bad and creepy radio transmission | 7.23 s | 1 | -1.08 |
+| `Supernatural/Radio_CreepyFrequency_01.wav` | 2558 | Creepy radio frequency | 3.66 s | 1 | -7.05 |
+| `Supernatural/Radio_StaticCrackle_01.wav` | 1446 | Radio noise static and crackles | 10.98 s | 1 | -3.61 |
+| `Supernatural/Whoosh_GhostlyPass_01.wav` | 2623 | Ghostly whoosh passing | 3.76 s | 1 | -0.55 |
+| `Observer/Observer_Breath_Heavy_01.wav` | 2240 | Creepy demon heavy breathing | 5.16 s | 1 | -8.14 |
+| `Observer/Observer_MetallicResonance_01.wav` | 2609 | Whoosh resonating metallic hit | 3.33 s | 1 | -0.6 |
+| `Observer/Observer_MetallicSweep_01.wav` | 670 | Metallic sweep suspense | 4.15 s | 1 | -1.07 |
+| `Memories/Phone_Vintage_Ring_01.wav` | 1356 | Vintage telephone ringtone | 7.39 s | 1 | -0.09 |
+| `Memories/Phone_Old_Ring_01.wav` | 1357 | Old telephone ring | 8.66 s | 1 | -0.09 |
+| `Transitions/Transition_TerrorSweep_01.wav` | 2630 | Terror sweep of darkness | 7.95 s | 2 | -0.3 |
+| `Transitions/Transition_Terror_01.wav` | 2484 | Terror transition | 12.48 s | 2 | -0.66 |
+| `Transitions/Transition_TunnelReverb_01.wav` | 1486 | Cinematic tunnel reverb woosh | 6.75 s | 2 | -1.0 |
+| `Transitions/Transition_DeepWindHum_01.wav` | 1177 | Deep cinematic wind hum | 54.0 s | 1 | -0.31 |
+| `Transitions/Transition_SuspenseSwell_01.wav` | 786 | Cinematic suspense swell | 11.27 s | 2 | -0.1 |
+| `Jumpscares/Jumpscare_HorrorImpact_01.wav` | 773 | Horror impact | 2.62 s | 2 | -0.5 |
+| `Jumpscares/Jumpscare_HardHitDrum_02.wav` | 565 | Hard horror hit drum | 4.14 s | 2 | -0.69 |
+| `Jumpscares/Jumpscare_Swish_03.wav` | 1495 | Horror swish | 2.84 s | 2 | -0.6 |
+| `Jumpscares/Jumpscare_GlassHit_04.wav` | 677 | Cinematic glass hit suspense | 4.72 s | 2 | -0.93 |
+| `Jumpscares/Jumpscare_SuspenseImpact_05.wav` | 2917 | Suspence cinematic impact | 10.98 s | 2 | -0.78 |
+| `Jumpscares/Jumpscare_HeartbeatImpact_06.wav` | 498 | Deep heartbeat impact | 3.47 s | 2 | -0.73 |
+| `Elevator/Elevator_Metal_ResonantImpact_01.wav` | 783 | Submarine metal impact | 8.88 s | 1 | -1.25 |
+| `Elevator/Elevator_Metal_HardKnock_01.wav` | 2980 | Factory metal hard hit | 1.99 s | 1 | -1.0 |
+| `Music/Music_HauntedSlowOrchestra_01.wav` | 634 | Haunted slow orchestra | 31.47 s | 2 | -3.13 |
+
+Credit (optional, not required by the licence): *Sound effects from Mixkit (mixkit.co).*
 
 ## Existing audio (`Art/DownloadedAssets/08_Audio/`)
 
