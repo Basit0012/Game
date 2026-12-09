@@ -1,3 +1,7 @@
+> **Superseded (9 December 2026).** The opening is now the directed cinematic with Gemini narration described in
+> `Assets/Documentation/ImplementationStatus.md` (section 6). The subtitle prologue (`OpeningStory`) that replaced this
+> fly-through has been removed. Kept for history.
+
 # Opening Cinematic Integration Report - The Endless Hallway
 
 ## Summary

@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: da133d207f239b5488791830e535171a, type: 3}
+  m_Name: SCARE_H_DistantKnock
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Director.ScareEvent
+  eventId: SCARE_H_DistantKnock
+  eventType: 0
+  minLoop: 2
+  maxLoop: 8
+  minDread: 15
+  cooldownSeconds: 90
+  weight: 1
+  maxOccurrences: 0
+  requiredPrecondition: 0
+  requiredMinDarkness: 0.5
+  requiresSilenceDrop: 0
+  isMajorScare: 0
+  silenceLeadSeconds: 2
+  eventDurationSeconds: 3
+  category: 1
+  allowedLocations: 15
+  requiredStoryFlags: []
+  blockedStoryFlags: []
+  oncePerRun: 0
+  isSignature: 0
+  audioEvents:
+  - {fileID: 11400000, guid: 7e8b28138ac095f4288f35e8fc64f8b6, type: 2}
+  - {fileID: 11400000, guid: 0d8fd6d2740ab8d498f23b88b222f00c, type: 2}

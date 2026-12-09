@@ -1051,6 +1051,17 @@ namespace EndlessHallway.Observer
             ApplyDormantVisualsAndPhysics();
         }
 
+        /// <summary>
+        /// Ends a scripted appearance (the opening cinematic's glimpse): hidden, Dormant, and back
+        /// under the normal AI loop.
+        /// </summary>
+        public void EndScriptedAppearance()
+        {
+            ReleaseAtticFinaleControl();
+            TransitionTo(ObserverState.Dormant, "ScriptedAppearanceEnded");
+            ApplyDormantVisualsAndPhysics();
+        }
+
         private void SetDissolveAmount(float amount01)
         {
             if (bodyRenderers == null || _dissolveBlock == null)

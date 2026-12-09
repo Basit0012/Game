@@ -1,0 +1,114 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5f308343aa21aaf4fa03f69fdd6ccc7a, type: 3}
+  m_Name: Chapters
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Story.ChapterCatalog
+  chapters:
+  - loop: 1
+    numeral: I
+    title: CHECK-IN
+    objective: 'Walk the hallway. If anything has changed, go back to the plaque. If
+      nothing has, go on: take the lift up.'
+    arrivalLine: Fifty years. Same carpet. Same smell of rain.
+    notebookDate: 3 OCTOBER 1974
+    notebookEntry: Claim 4471-M. Eleven residents of Marrow Point reported missing
+      since 1951. No forced entry. No bodies. The owner, Aurelio Marrow, says they
+      "checked out". He keeps a ledger he will not show me.
+  - loop: 2
+    numeral: II
+    title: ROOM 4B
+    objective: Look closely. Go back if something is wrong. Go on if it is not.
+    arrivalLine: Her door is still here. I don't want to look at it.
+    notebookDate: 7 OCTOBER 1974
+    notebookEntry: Room 4B is ours for as long as the claim runs. Daniel jokes that
+      the hallway is longer every night. I measured it. Sixty metres on Monday. Sixty-one
+      tonight.
+  - loop: 3
+    numeral: III
+    title: CLAIM 4471-M
+    objective: Check the lobby as well as the corridor. Any change counts.
+    arrivalLine: Eleven pins. She counted them every night. So did I.
+    notebookDate: 11 OCTOBER 1974
+    notebookEntry: The lobby board has eleven pins, one for each missing name. The
+      night clerk adds none and removes none. This morning I counted twelve. By lunch
+      there were eleven again.
+  - loop: 4
+    numeral: IV
+    title: THE LORI
+    objective: Listen as well as look. A sound can be the change.
+    arrivalLine: She hummed when it rained. I can almost hear it.
+    notebookDate: 14 OCTOBER 1974
+    notebookEntry: Rain. I hummed the lori for Dan until he slept. Afterwards I heard
+      it again from the corridor, one beat behind me, as if someone were learning
+      it.
+  - loop: 5
+    numeral: V
+    title: THREE RINGS
+    objective: Doors, frames, numbers. Go back at the first thing that is wrong.
+    arrivalLine: The lobby phone rang three times. I let it ring.
+    notebookDate: 18 OCTOBER 1974
+    notebookEntry: The lobby phone rang three times at two in the morning. Nobody
+      on the line, only rain. Marrow says the phone is not connected. I checked.
+      It is not.
+  - loop: 6
+    numeral: VI
+    title: WET WALLS
+    objective: The hotel is trying harder. Trust what you saw last time.
+    arrivalLine: The walls were wet the morning she was gone. They are wet again.
+    notebookDate: 21 OCTOBER 1974
+    notebookEntry: 'The rule, as near as I can tell: the building changes one thing
+      and waits to see if you notice. If you notice, turn back. If you walk past
+      it, it keeps you.'
+  - loop: 7
+    numeral: VII
+    title: THE SECOND SUBJECT
+    objective: Read what is written. Words can change too.
+    arrivalLine: 'Second subject: I. Hale. Her name, under mine.'
+    notebookDate: 24 OCTOBER 1974
+    notebookEntry: 'I found the ledger in the attic. Every name has a room, a date,
+      and a second column: the one who walked away. The newest line was still wet.
+      It was not a name I knew yet.'
+  - loop: 8
+    numeral: VIII
+    title: MUD KAR DEKHO
+    objective: One more hallway. Look back if you have to.
+    arrivalLine: Whatever follows me walks the way I walk.
+    notebookDate: 26 OCTOBER 1974
+    notebookEntry: "If you are reading this, Dan, you came back. Don't look for me
+      in the rooms. Look at whatever follows you. It is only as heavy as you let
+      it be. \u2014 I."
+  attic:
+    loop: 9
+    numeral: IX
+    title: THE LEDGER
+    objective: The lift is waiting. Ride it up to the attic.
+    arrivalLine: Marrow's ledger is up there. Every name that never left.
+    notebookDate: 
+    notebookEntry: 
+  finaleObjectives:
+  - stage: 1
+    objective: The lift is waiting. Ride it up to the attic.
+  - stage: 2
+    objective: Keep climbing.
+  - stage: 3
+    objective: Find the portrait and the ledger.
+  - stage: 4
+    objective: Find the ledger.
+  - stage: 5
+    objective: Something is coming up the stairs.
+  - stage: 6
+    objective: Do not look away.
+  - stage: 7
+    objective: Burn the ledger, or leave him.
+  - stage: 8
+    objective: Burn the ledger, or leave him.
+  repeatSuffix: AGAIN

@@ -36,7 +36,7 @@ namespace EndlessHallway.Editor
             Transform cinematicRoot = systemsRoot.transform.Find("OpeningCinematic");
             if (cinematicRoot == null)
             {
-                Debug.LogError("[MainMenuSetup] 'OpeningCinematic' not found under '--- SYSTEMS ---'. Run OpeningCinematicSetupEditor first.");
+                Debug.LogError("[MainMenuSetup] 'OpeningCinematic' not found under '--- SYSTEMS ---'. It holds the MainMenuController and the story CinematicIntroDirector.");
                 return;
             }
 
@@ -73,10 +73,15 @@ namespace EndlessHallway.Editor
             EventSystem evSystem = EnsureSingleEventSystem(systemsRoot);
 
             Transform uiRoot = GetOrCreateTopLevelRoot("--- UI ---");
-            GameObject existingCanvas = GameObject.Find("MainMenuCanvas");
-            if (existingCanvas != null)
+            // The canvas is usually inactive between sessions, so GameObject.Find would miss it and
+            // leave a stale copy behind. Remove every scene copy, active or not.
+            Canvas[] existingCanvases = Object.FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            for (int i = 0; i < existingCanvases.Length; i++)
             {
-                Object.DestroyImmediate(existingCanvas);
+                if (existingCanvases[i] != null && existingCanvases[i].name == "MainMenuCanvas")
+                {
+                    Object.DestroyImmediate(existingCanvases[i].gameObject);
+                }
             }
 
             GameObject canvasGo = new GameObject(
@@ -130,7 +135,7 @@ namespace EndlessHallway.Editor
             panelRt.anchorMax = new Vector2(0.5f, 0.5f);
             panelRt.pivot = new Vector2(0.5f, 0.5f);
             panelRt.anchoredPosition = Vector2.zero;
-            panelRt.sizeDelta = new Vector2(660f, 476f);
+            panelRt.sizeDelta = new Vector2(660f, 544f);
 
             Image panelBg = panelGo.GetComponent<Image>();
             panelBg.sprite = panelFillSprite;
@@ -169,7 +174,7 @@ namespace EndlessHallway.Editor
                 13,
                 FontStyle.Normal,
                 new Color(0.75f, 0.62f, 0.40f, 0.92f),
-                new Vector2(0f, 184f),
+                new Vector2(0f, 218f),
                 new Vector2(540f, 24f),
                 false);
 
@@ -182,7 +187,7 @@ namespace EndlessHallway.Editor
                 40,
                 FontStyle.Normal,
                 new Color(0.94f, 0.90f, 0.81f, 1f),
-                new Vector2(0f, 140f),
+                new Vector2(0f, 174f),
                 new Vector2(580f, 54f),
                 true);
 
@@ -192,7 +197,7 @@ namespace EndlessHallway.Editor
             divRt.anchorMin = new Vector2(0.5f, 0.5f);
             divRt.anchorMax = new Vector2(0.5f, 0.5f);
             divRt.pivot = new Vector2(0.5f, 0.5f);
-            divRt.anchoredPosition = new Vector2(0f, 102f);
+            divRt.anchoredPosition = new Vector2(0f, 136f);
             divRt.sizeDelta = new Vector2(310f, 1.5f);
             Image divImg = dividerGo.GetComponent<Image>();
             divImg.color = new Color(0.60f, 0.49f, 0.30f, 0.58f);
@@ -207,7 +212,7 @@ namespace EndlessHallway.Editor
                 21,
                 FontStyle.Normal,
                 new Color(0.75f, 0.68f, 0.55f, 0.95f),
-                new Vector2(0f, 70f),
+                new Vector2(0f, 104f),
                 new Vector2(540f, 30f),
                 true);
 
@@ -216,7 +221,7 @@ namespace EndlessHallway.Editor
                 "Btn_NewGame",
                 "NEW GAME",
                 panelGo.transform,
-                new Vector2(0f, -2f),
+                new Vector2(0f, 32f),
                 new Vector2(460f, 54f),
                 panelFillSprite,
                 frameBorderSprite,
@@ -227,7 +232,18 @@ namespace EndlessHallway.Editor
                 "Btn_EnterLobby",
                 "ENTER LOBBY",
                 panelGo.transform,
-                new Vector2(0f, -70f),
+                new Vector2(0f, -36f),
+                new Vector2(460f, 54f),
+                panelFillSprite,
+                frameBorderSprite,
+                uiFont,
+                18);
+
+            Button btnSettings = CreateMenuButton(
+                "Btn_Settings",
+                "SETTINGS",
+                panelGo.transform,
+                new Vector2(0f, -104f),
                 new Vector2(460f, 54f),
                 panelFillSprite,
                 frameBorderSprite,
@@ -238,14 +254,14 @@ namespace EndlessHallway.Editor
                 "Btn_Quit",
                 "QUIT",
                 panelGo.transform,
-                new Vector2(0f, -138f),
+                new Vector2(0f, -172f),
                 new Vector2(460f, 54f),
                 panelFillSprite,
                 frameBorderSprite,
                 uiFont,
                 18);
 
-            ConfigureVerticalNavigation(btnNewGame, btnEnterLobby, btnQuit);
+            ConfigureVerticalNavigation(btnNewGame, btnEnterLobby, btnSettings, btnQuit);
 
             // Restrained footer hint
             CreateCenteredLabel(
@@ -256,7 +272,7 @@ namespace EndlessHallway.Editor
                 15,
                 FontStyle.Normal,
                 new Color(0.63f, 0.59f, 0.52f, 0.92f),
-                new Vector2(0f, -198f),
+                new Vector2(0f, -232f),
                 new Vector2(460f, 24f),
                 false);
 
@@ -264,6 +280,7 @@ namespace EndlessHallway.Editor
             UnityEventTools.AddPersistentListener(btnNewGame.onClick, controller.StartNewGame);
             UnityEventTools.AddPersistentListener(btnEnterLobby.onClick, controller.ContinueOrEnterLobby);
             UnityEventTools.AddPersistentListener(btnQuit.onClick, controller.QuitGame);
+            UnityEventTools.AddPersistentListener(btnSettings.onClick, controller.OpenSettings);
 
             // Dedicated 2D UI AudioSource under OpeningCinematic so it never collides with narrative audio pitch
             Transform uiAudioTr = cinematicRoot.Find("MainMenu_UIAudio");

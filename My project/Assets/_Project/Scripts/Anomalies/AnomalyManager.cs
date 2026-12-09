@@ -374,6 +374,15 @@ namespace EndlessHallway.Anomalies
             return null;
         }
 
+        /// <summary>
+        /// ANOM_04 (elevator gate standing open) is unfair now that the elevator is the way forward:
+        /// the player always steps out of an open gate. It can still be forced (tests, debug), never rolled.
+        /// </summary>
+        public static bool IsRetiredFromRandomSelection(AnomalyId id)
+        {
+            return id == AnomalyId.Anomaly04_ElevatorOpen;
+        }
+
         public float GetEffectiveNoAnomalyProbability(int loopNumber)
         {
             float baseMin = Mathf.Max(0.30f, minNoAnomalyProbability);
@@ -398,6 +407,7 @@ namespace EndlessHallway.Anomalies
             {
                 AnomalyDefinition def = definitions[i];
                 if (def == null || def.AnomalyId == AnomalyId.None) continue;
+                if (IsRetiredFromRandomSelection(def.AnomalyId)) continue;
                 if (loopNumber < def.MinLoop || loopNumber > def.MaxLoop) continue;
                 if (noticeboardPinSystem != null && noticeboardPinSystem.HasNarrativeFailureMarks &&
                     (def.AnomalyId == AnomalyId.Anomaly14_MissingPin || def.AnomalyId == AnomalyId.Anomaly15_ExtraPin))
@@ -418,6 +428,7 @@ namespace EndlessHallway.Anomalies
                 {
                     AnomalyDefinition def = definitions[i];
                     if (def == null || def.AnomalyId == AnomalyId.None) continue;
+                if (IsRetiredFromRandomSelection(def.AnomalyId)) continue;
                     if (loopNumber < def.MinLoop || loopNumber > def.MaxLoop) continue;
                     if (!IsCompatibleWithActive(def.AnomalyId)) continue;
                     eligible.Add(def);

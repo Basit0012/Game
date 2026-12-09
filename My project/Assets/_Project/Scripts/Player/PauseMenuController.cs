@@ -1,6 +1,10 @@
 using EndlessHallway.Anomalies;
 using EndlessHallway.Cinematics;
 using EndlessHallway.Interaction;
+using EndlessHallway.Progression;
+using EndlessHallway.UI;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -22,13 +26,26 @@ namespace EndlessHallway.Player
         private bool _previousInteractionEnabled = true;
         private float _previousTimeScale = 1f;
 
-        private GUIStyle _backdropStyle;
-        private GUIStyle _panelStyle;
-        private GUIStyle _titleStyle;
-        private GUIStyle _controlsStyle;
-        private GUIStyle _buttonStyle;
+        public const int CanvasSortingOrder = 200;
+
+        private Canvas _canvas;
+        private RectTransform _panel;
+        private Button _resumeButton;
+        private Button _restartCheckpointButton;
+        private Button _settingsButton;
+        private Button _notesButton;
+        private Button _mainMenuButton;
+        private Button _quitButton;
 
         public bool IsPaused => _isPaused;
+        public Canvas MenuCanvas => _canvas;
+        public bool IsPanelVisible => _canvas != null && _canvas.gameObject.activeSelf && _panel != null && _panel.gameObject.activeSelf;
+        public Button ResumeButton => _resumeButton;
+        public Button RestartCheckpointButton => _restartCheckpointButton;
+        public Button SettingsButton => _settingsButton;
+        public Button NotesButton => _notesButton;
+        public Button MainMenuButton => _mainMenuButton;
+        public Button QuitButton => _quitButton;
 
         private void Awake()
         {
@@ -67,7 +84,11 @@ namespace EndlessHallway.Player
         {
             if (CinematicIntroDirector.IsAnyIntroPlaying
                 || MainMenuController.IsAnyMenuOpen
-                || Time.unscaledTime < CinematicIntroDirector.SuppressPauseUntilRealtime)
+                || Time.unscaledTime < CinematicIntroDirector.SuppressPauseUntilRealtime
+                || SettingsMenuView.IsAnyOpen
+                || SettingsMenuView.LastClosedFrame == Time.frameCount
+                || NotebookView.IsAnyOpen
+                || NotebookView.LastClosedFrame == Time.frameCount)
             {
                 return;
             }
@@ -141,6 +162,8 @@ namespace EndlessHallway.Player
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
+
+            SetUiVisible(true);
         }
 
         public void Resume()
@@ -151,6 +174,19 @@ namespace EndlessHallway.Player
             }
 
             _isPaused = false;
+            SettingsMenuView settings = FindFirstObjectByType<SettingsMenuView>();
+            if (settings != null && settings.IsOpen)
+            {
+                settings.Close();
+            }
+
+            NotebookView notes = FindFirstObjectByType<NotebookView>();
+            if (notes != null && notes.IsOpen)
+            {
+                notes.Close();
+            }
+
+            SetUiVisible(false);
             Time.timeScale = _previousTimeScale > 0f ? _previousTimeScale : 1f;
             loopManager?.SetGameplayPaused(false);
 
@@ -170,6 +206,22 @@ namespace EndlessHallway.Player
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;
             }
+        }
+
+        /// <summary>
+        /// Returns to the start of the current checkpoint (the loop the player is on, with the
+        /// scars it began with). Falls back to Loop 1 when no checkpoint exists yet.
+        /// </summary>
+        public void RestartCheckpoint()
+        {
+            Resume();
+            GameSession session = GameSession.Instance;
+            if (session != null && session.RestartCheckpoint())
+            {
+                return;
+            }
+
+            loopManager?.StartNewGame(true);
         }
 
         public void RestartLoopOne()
@@ -198,107 +250,149 @@ namespace EndlessHallway.Player
             if (loopManager == null) loopManager = FindFirstObjectByType<LoopManager>();
         }
 
-        private void OnGUI()
+        public void OpenSettings()
         {
             if (!_isPaused)
             {
                 return;
             }
 
-            EnsureStyles();
-
-            GUI.Box(new Rect(0f, 0f, Screen.width, Screen.height), GUIContent.none, _backdropStyle);
-
-            float width = Mathf.Min(420f, Screen.width - 32f);
-            float height = 350f;
-            Rect panel = new Rect((Screen.width - width) * 0.5f, (Screen.height - height) * 0.5f, width, height);
-
-            GUI.Box(panel, GUIContent.none, _panelStyle);
-            GUILayout.BeginArea(new Rect(panel.x + 24f, panel.y + 22f, width - 48f, height - 44f));
-
-            GUILayout.Label("PAUSED", _titleStyle);
-            GUILayout.Space(8f);
-            GUILayout.Label(
-                "WASD / Arrows: Move    Mouse: Look\n" +
-                "Left Shift: Sprint    Space: Jump    C: Crouch\n" +
-                "E: Interact    Esc: Resume",
-                _controlsStyle);
-            GUILayout.Space(18f);
-
-            if (GUILayout.Button("Resume", _buttonStyle, GUILayout.Height(36f)))
+            SetPanelVisible(false);
+            SettingsMenuView.GetOrCreate().Open(() =>
             {
-                Resume();
-            }
-
-            GUILayout.Space(8f);
-
-            if (GUILayout.Button("Restart Loop 1", _buttonStyle, GUILayout.Height(34f)))
-            {
-                RestartLoopOne();
-            }
-
-            GUILayout.Space(8f);
-
-            if (GUILayout.Button("New Game (Replay Intro)", _buttonStyle, GUILayout.Height(34f)))
-            {
-                RestartNewGameWithIntro();
-            }
-
-            GUILayout.Space(8f);
-
-            if (GUILayout.Button("Quit", _buttonStyle, GUILayout.Height(36f)))
-            {
-#if UNITY_EDITOR
-                UnityEditor.EditorApplication.isPlaying = false;
-#else
-                Application.Quit();
-#endif
-            }
-
-            GUILayout.EndArea();
+                if (_isPaused)
+                {
+                    SetPanelVisible(true);
+                    SelectFirstButton();
+                }
+            });
         }
 
-        private void EnsureStyles()
+        /// <summary>Opens Imogen's notebook on the pages found so far in this run.</summary>
+        public void OpenNotes()
         {
-            if (_backdropStyle != null)
+            if (!_isPaused)
             {
                 return;
             }
 
-            Texture2D backdropTex = new Texture2D(1, 1);
-            backdropTex.SetPixel(0, 0, new Color(0.02f, 0.02f, 0.03f, 0.72f));
-            backdropTex.Apply();
-
-            Texture2D panelTex = new Texture2D(1, 1);
-            panelTex.SetPixel(0, 0, new Color(0.08f, 0.07f, 0.06f, 0.94f));
-            panelTex.Apply();
-
-            Texture2D buttonTex = new Texture2D(1, 1);
-            buttonTex.SetPixel(0, 0, new Color(0.18f, 0.16f, 0.14f, 0.95f));
-            buttonTex.Apply();
-
-            _backdropStyle = new GUIStyle { normal = { background = backdropTex } };
-            _panelStyle = new GUIStyle { normal = { background = panelTex } };
-            _titleStyle = new GUIStyle(GUI.skin.label)
+            SetPanelVisible(false);
+            var pages = EndlessHallway.Story.CaseNotebook.GetReadPages();
+            NotebookView.GetOrCreate().Open(pages, pages.Count - 1, false, () =>
             {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 24,
-                fontStyle = FontStyle.Bold,
-                normal = { textColor = new Color(0.92f, 0.88f, 0.78f, 1f) }
-            };
-            _controlsStyle = new GUIStyle(GUI.skin.label)
+                if (_isPaused)
+                {
+                    SetPanelVisible(true);
+                    SelectFirstButton();
+                }
+            });
+        }
+
+        /// <summary>
+        /// Leaves the run for the title screen. The checkpoint at the start of this loop is kept,
+        /// so CONTINUE picks up from there.
+        /// </summary>
+        public void QuitToMainMenu()
+        {
+            MainMenuController menu = FindFirstObjectByType<MainMenuController>();
+            if (menu == null)
             {
-                alignment = TextAnchor.MiddleCenter,
-                fontSize = 12,
-                wordWrap = true,
-                normal = { textColor = new Color(0.75f, 0.73f, 0.68f, 1f) }
-            };
-            _buttonStyle = new GUIStyle(GUI.skin.button)
+                return;
+            }
+
+            Resume();
+            menu.OpenMenu();
+        }
+
+        public void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        private void SetUiVisible(bool visible)
+        {
+            if (visible)
             {
-                fontSize = 15,
-                fontStyle = FontStyle.Bold,
-                normal = { background = buttonTex, textColor = new Color(0.94f, 0.91f, 0.84f, 1f) }
-            };
+                EnsureUi();
+            }
+
+            if (_canvas != null)
+            {
+                _canvas.gameObject.SetActive(visible);
+            }
+
+            if (visible)
+            {
+                SetPanelVisible(true);
+                SelectFirstButton();
+            }
+        }
+
+        private void SetPanelVisible(bool visible)
+        {
+            if (_panel != null)
+            {
+                _panel.gameObject.SetActive(visible);
+            }
+        }
+
+        private void SelectFirstButton()
+        {
+            MenuWidgets.EnsureEventSystem();
+            if (EventSystem.current != null && _resumeButton != null)
+            {
+                EventSystem.current.SetSelectedGameObject(_resumeButton.gameObject);
+            }
+        }
+
+        private void EnsureUi()
+        {
+            if (_canvas != null)
+            {
+                return;
+            }
+
+            MenuTheme theme = MenuTheme.FromScene();
+            _canvas = MenuWidgets.CreateOverlayCanvas("PauseMenuCanvas", CanvasSortingOrder, transform);
+            MenuWidgets.CreateBackdrop(_canvas.transform, 0.66f);
+            _panel = MenuWidgets.CreatePanel("PausePanel", _canvas.transform, new Vector2(620f, 700f), theme);
+
+            MenuWidgets.CreateText("Eyebrow", _panel, "MARROW POINT ARCHIVE", theme.UiFont, 13, MenuTheme.EyebrowColor, new Vector2(0f, 312f), new Vector2(540f, 24f));
+            MenuWidgets.CreateText("Title", _panel, "PAUSED", theme.DisplayFont, 40, MenuTheme.TitleColor, new Vector2(0f, 270f), new Vector2(540f, 54f));
+            MenuWidgets.CreateDivider(_panel, new Vector2(0f, 234f), 310f);
+
+            Vector2 size = new Vector2(440f, 52f);
+            _resumeButton = MenuWidgets.CreateButton("Btn_Resume", _panel, "RESUME", new Vector2(0f, 180f), size, theme, Resume);
+            _restartCheckpointButton = MenuWidgets.CreateButton("Btn_RestartCheckpoint", _panel, "RESTART CHECKPOINT", new Vector2(0f, 116f), size, theme, RestartCheckpoint);
+            _notesButton = MenuWidgets.CreateButton("Btn_Notes", _panel, "NOTES", new Vector2(0f, 52f), size, theme, OpenNotes);
+            _settingsButton = MenuWidgets.CreateButton("Btn_Settings", _panel, "SETTINGS", new Vector2(0f, -12f), size, theme, OpenSettings);
+            _mainMenuButton = MenuWidgets.CreateButton("Btn_MainMenu", _panel, "QUIT TO MAIN MENU", new Vector2(0f, -76f), size, theme, QuitToMainMenu);
+            _quitButton = MenuWidgets.CreateButton("Btn_Quit", _panel, "QUIT GAME", new Vector2(0f, -140f), size, theme, QuitGame);
+
+            MenuWidgets.CreateText(
+                "Controls",
+                _panel,
+                "WASD  Move     Mouse  Look     Shift  Sprint     Space  Jump\nC  Crouch     E  Interact     F  Flashlight     Esc  Resume",
+                theme.UiFont,
+                14,
+                MenuTheme.MutedColor,
+                new Vector2(0f, -212f),
+                new Vector2(540f, 44f));
+            MenuWidgets.CreateText(
+                "CheckpointNote",
+                _panel,
+                "Your progress is kept from the start of the current loop.",
+                theme.BodyFont,
+                16,
+                MenuTheme.MutedColor,
+                new Vector2(0f, -270f),
+                new Vector2(540f, 26f));
+
+            _canvas.gameObject.SetActive(false);
         }
     }
 }

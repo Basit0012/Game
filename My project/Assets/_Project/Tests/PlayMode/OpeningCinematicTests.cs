@@ -63,7 +63,10 @@ namespace EndlessHallway.Tests.PlayMode
 
             yield return null;
 
+            // Menu tests expect a first launch: no checkpoint, so the second button reads ENTER LOBBY.
+            EndlessHallway.Progression.GameSession.Instance?.DeleteSave();
             _menu = Object.FindFirstObjectByType<MainMenuController>();
+            _menu?.RefreshContinueLabel();
             _intro = Object.FindFirstObjectByType<CinematicIntroDirector>();
             _player = Object.FindFirstObjectByType<FirstPersonController>();
             _interaction = Object.FindFirstObjectByType<PlayerInteraction>();
@@ -126,11 +129,11 @@ namespace EndlessHallway.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator O01_MainMenuNewGameStartsCinematicWithLockedControlsAndBlenderExterior()
+        public IEnumerator O01_MainMenuNewGameStartsStoryPrologueWithLockedControls()
         {
-            Assert.That(_intro.ExteriorStageRoot, Is.Not.Null, "Blender MarrowPoint exterior stage must be wired.");
-            Assert.That(_intro.Shots.Length, Is.GreaterThanOrEqualTo(5), "Cinematic shots must be configured.");
-            Assert.That(_intro.AudioCues.Length, Is.GreaterThanOrEqualTo(6), "Synchronized audio cues must be wired.");
+            Assert.That(_intro.ExteriorStageRoot, Is.Not.Null, "Menu exterior backdrop must be wired.");
+            Assert.That(_intro.Profile, Is.Not.Null, "OpeningCinematic must load from Resources/Story/OpeningCinematic.");
+            Assert.That(_intro.Profile.shots.Length, Is.GreaterThanOrEqualTo(8), "The cinematic's shots must be configured.");
 
             _menu.OpenMenu();
             yield return null;
@@ -141,11 +144,11 @@ namespace EndlessHallway.Tests.PlayMode
             yield return null;
 
             Assert.That(_menu.IsOpen, Is.False, "Menu must close after pressing New Game.");
-            Assert.That(_intro.IsPlaying, Is.True, "New Game must start the opening cinematic.");
-            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.True, "Exterior Blender stage must render at start of intro.");
+            Assert.That(_intro.IsPlaying, Is.True, "New Game must start the story prologue.");
+            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.True, "The cinematic opens on the Marrow Point exterior.");
             Assert.That(_player.MovementLocked, Is.True, "Player movement must stay locked during cinematic.");
             Assert.That(_interaction.IsInteractionEnabled, Is.False, "Player interaction must be disabled during cinematic.");
-            Assert.That(_cameraHorror.enabled, Is.False, "CameraHorrorController must pause during intro camera glides.");
+            Assert.That(_cameraHorror.enabled, Is.False, "CameraHorrorController must pause during the story prologue.");
         }
 
         [UnityTest]
@@ -319,6 +322,202 @@ namespace EndlessHallway.Tests.PlayMode
             Assert.That(_intro.IsPlaying, Is.True, "Clicking NEW GAME must launch the opening cinematic.");
             Assert.That(_menu.MenuCanvasGroup.blocksRaycasts, Is.False);
             Assert.That(_menu.MenuCanvas.gameObject.activeInHierarchy, Is.False);
+        }
+
+        // ---------- Directed cinematic (Gemini voiceover, camera hand-off) ----------
+
+        private static readonly Vector3 LobbyStartEye = new Vector3(0f, 1.67f, -11.5f);
+
+        [UnityTest]
+        public IEnumerator O07_IntroPlaysWithoutTheOldSubtitlePages()
+        {
+            Assert.That(System.Type.GetType("EndlessHallway.Cinematics.OpeningStory, EndlessHallway.Runtime"), Is.Null,
+                "The old subtitle prologue (OpeningStory) must be gone.");
+
+            _menu.OpenMenu();
+            _menu.StartNewGame();
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.That(_intro.IsPlaying, Is.True);
+
+            Assert.That(GameObject.Find("Story Intro Overlay"), Is.Null, "The old page overlay must never be built.");
+            Assert.That(_intro.OverlayCanvas, Is.Not.Null);
+            foreach (Text text in _intro.OverlayCanvas.GetComponentsInChildren<Text>(true))
+            {
+                Assert.That(text.name == "Title" || text.name == "SkipHint", Is.True,
+                    "The cinematic overlay holds only the title card and the skip hint, never narration pages.");
+            }
+
+            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.True, "The cinematic opens on Marrow Point at night.");
+            Assert.That(Camera.main.transform.position.z, Is.LessThan(-140f), "The first shot is outside the building.");
+        }
+
+        [UnityTest]
+        public IEnumerator O08_VoiceLinesExistAndPlayOnTheVoiceGroup()
+        {
+            List<AudioClip> clips = _intro.Profile.VoiceClips();
+            Assert.That(clips.Count, Is.EqualTo(9), "Nine narrator lines are scripted.");
+            for (int i = 0; i < clips.Count; i++)
+            {
+                Assert.That(clips[i], Is.Not.Null, $"Voice line {i + 1} must be generated and wired.");
+                Assert.That(clips[i].length, Is.GreaterThan(1f), $"Voice line {i + 1} must contain speech.");
+                Assert.That(clips[i].channels, Is.EqualTo(1), "Narration is mono.");
+                Assert.That(clips[i].name, Does.StartWith("VO_0"));
+            }
+
+            _menu.OpenMenu();
+            _menu.StartNewGame();
+            float waited = 0f;
+            while (_intro.VoiceLinesPlayed.Count == 0 && waited < 6f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Assert.That(_intro.VoiceLinesPlayed.Count, Is.GreaterThan(0), "The first narrator line must start within the opening shot.");
+            AudioSource voice = _intro.VoiceSource;
+            Assert.That(voice.isPlaying, Is.True);
+            Assert.That(voice.clip, Is.EqualTo(clips[0]));
+            Assert.That(voice.outputAudioMixerGroup, Is.Not.Null, "The narrator must be routed to the mixer.");
+            Assert.That(voice.outputAudioMixerGroup.name, Is.EqualTo("Voice"), "The narrator must play on the Voice group.");
+            Assert.That(voice.spatialBlend, Is.EqualTo(0f), "The narrator is head-locked.");
+        }
+
+        [UnityTest]
+        public IEnumerator O09_HandoffLandsOnThePlayerCameraWithOneListenerAndOneCamera()
+        {
+            _menu.OpenMenu();
+            _menu.StartNewGame();
+            _intro.PlaybackRate = 24f;
+            bool? skipped = null;
+            _intro.OnIntroCompleted += s => skipped = s;
+
+            Camera cam = Camera.main;
+            Vector3 lastIntroPos = cam.transform.position;
+            Quaternion lastIntroRot = cam.transform.rotation;
+            float lastIntroFov = cam.fieldOfView;
+            float waited = 0f;
+            while (_intro.IsPlaying && waited < 30f)
+            {
+                yield return new WaitForEndOfFrame();
+                if (!_intro.IsPlaying) break;
+                Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1), "Never a second listener.");
+                Assert.That(Camera.allCamerasCount, Is.EqualTo(1), "Never a second camera.");
+                lastIntroPos = cam.transform.position;
+                lastIntroRot = cam.transform.rotation;
+                lastIntroFov = cam.fieldOfView;
+                waited += Time.unscaledDeltaTime;
+            }
+
+            Assert.That(skipped, Is.EqualTo(false), "The cinematic must finish on its own, not by a skip.");
+            Assert.That(_intro.VoiceLinesPlayed.Count, Is.EqualTo(9), "Every narrator line must have played.");
+
+            // The pose of the last cinematic frame is the gameplay pose: no cut, no jump.
+            Assert.That(Vector3.Distance(cam.transform.position, LobbyStartEye), Is.LessThan(0.02f), "Camera ends at the lobby start eye point.");
+            Assert.That(Quaternion.Angle(cam.transform.rotation, Quaternion.identity), Is.LessThan(0.5f), "Camera ends looking down the lobby.");
+            Assert.That(Vector3.Distance(lastIntroPos, cam.transform.position), Is.LessThan(0.02f), "No positional jump at the hand-off.");
+            Assert.That(Quaternion.Angle(lastIntroRot, cam.transform.rotation), Is.LessThan(1f), "No rotational jump at the hand-off.");
+            Assert.That(Mathf.Abs(lastIntroFov - cam.fieldOfView), Is.LessThan(0.5f), "No FOV jump at the hand-off.");
+            Assert.That(cam.transform.localPosition.magnitude, Is.LessThan(0.01f), "The camera is back on the player's rig.");
+            Assert.That(cam.transform.parent, Is.EqualTo(_player.CameraPivot));
+
+            Assert.That(Vector3.Distance(_player.transform.position, new Vector3(0f, 0.05f, -11.5f)), Is.LessThan(0.01f), "No teleport: the player stood at the start all along.");
+            Assert.That(_player.enabled, Is.True);
+            Assert.That(_player.MovementLocked, Is.False);
+            Assert.That(_interaction.IsInteractionEnabled, Is.True);
+            Assert.That(_cameraHorror.enabled, Is.True);
+            Assert.That(CinematicIntroDirector.IsAnyIntroPlaying, Is.False);
+            Assert.That(_loopManager.CurrentLoop, Is.EqualTo(1));
+            Assert.That(_intro.ExteriorStageRoot.activeInHierarchy, Is.False);
+            Assert.That(Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None).Length, Is.EqualTo(1));
+            Assert.That(Camera.allCamerasCount, Is.EqualTo(1));
+            Assert.That(_observer.CurrentState, Is.EqualTo(ObserverState.Dormant), "The Observer's glimpse ends Dormant.");
+
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState(Key.W));
+            Vector3 before = _player.transform.position;
+            for (int i = 0; i < 6; i++) yield return new WaitForSeconds(0.03f);
+            InputSystem.QueueStateEvent(_keyboard, new KeyboardState());
+            Assert.That(_player.transform.position.z - before.z, Is.GreaterThan(0.15f), "The player walks the moment the cinematic lands.");
+        }
+
+        [UnityTest]
+        public IEnumerator O10_ContinueSkipsTheIntro()
+        {
+            EndlessHallway.Progression.GameSession.Instance.Saves.Save(new EndlessHallway.Progression.GameSaveData { loop = 3 });
+            _menu.RefreshContinueLabel();
+            _menu.OpenMenu();
+            Assert.That(_menu.EnterLobbyButton.GetComponentInChildren<Text>().text, Is.EqualTo(MainMenuController.ContinueLabel));
+
+            _menu.ContinueOrEnterLobby();
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.3f);
+
+            Assert.That(_intro.IsPlaying, Is.False, "Continue must not start the opening cinematic.");
+            Assert.That(CinematicIntroDirector.IsAnyIntroPlaying, Is.False);
+            Assert.That(_intro.VoiceLinesPlayed.Count, Is.EqualTo(0), "No narration on Continue.");
+            Assert.That(_loopManager.CurrentLoop, Is.EqualTo(3), "Continue resumes the saved loop.");
+            Assert.That(_player.MovementLocked, Is.False);
+            EndlessHallway.Progression.GameSession.Instance.DeleteSave();
+        }
+
+        [UnityTest]
+        public IEnumerator O11_IntroIsReplayableAfterSkipAndAfterFinishing()
+        {
+            _menu.OpenMenu();
+            _menu.StartNewGame();
+            yield return new WaitForSecondsRealtime(0.3f);
+            _intro.Skip();
+            yield return null;
+            Assert.That(_intro.IsPlaying, Is.False);
+
+            _pauseMenu.RestartNewGameWithIntro();
+            yield return null;
+            Assert.That(_intro.IsPlaying, Is.True, "New Game replays the cinematic after a skip.");
+            Assert.That(_intro.CurrentShotIndex, Is.EqualTo(0), "A replay starts from the first shot.");
+            Assert.That(_intro.ElapsedSeconds, Is.LessThan(1f));
+
+            _intro.PlaybackRate = 30f;
+            float waited = 0f;
+            while (_intro.IsPlaying && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Assert.That(_intro.IsPlaying, Is.False, "The replay runs to the hand-off.");
+            _intro.PlaybackRate = 1f;
+            _intro.Play();
+            yield return null;
+            Assert.That(_intro.IsPlaying, Is.True, "And it can be replayed once more after finishing.");
+            Assert.That(_player.MovementLocked, Is.True);
+            _intro.Skip();
+            yield return null;
+            Assert.That(_player.MovementLocked, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator O12_SkippingDuringTheObserverGlimpseLeavesHimDormantAndLightsRestored()
+        {
+            _menu.OpenMenu();
+            _menu.StartNewGame();
+            _intro.PlaybackRate = 30f;
+            float waited = 0f;
+            while (_intro.IsPlaying && !_intro.CurrentShotName.StartsWith("Corridor: something") && waited < 20f)
+            {
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            Assert.That(_intro.CurrentShotName, Does.StartWith("Corridor: something"));
+            _intro.PlaybackRate = 1f;
+            yield return new WaitForSecondsRealtime(1.6f);
+            Assert.That(_observer.CurrentState, Is.Not.EqualTo(ObserverState.Dormant), "The Observer is glimpsed in the corridor.");
+            Assert.That(Vector3.Distance(_observer.transform.position, _player.transform.position), Is.GreaterThan(15f), "Only a far, partial glimpse.");
+
+            _intro.Skip();
+            yield return null;
+            Assert.That(_observer.CurrentState, Is.EqualTo(ObserverState.Dormant));
+            Assert.That(Vector3.Distance(Camera.main.transform.position, LobbyStartEye), Is.LessThan(0.05f), "A skip lands on the player's camera too.");
+            Assert.That(_player.MovementLocked, Is.False);
         }
 
         private IEnumerator MoveAndClickMouse(Vector2 screenPos, bool pressAndRelease, bool releaseAtEnd)
