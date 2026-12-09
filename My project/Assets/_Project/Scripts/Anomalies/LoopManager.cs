@@ -282,6 +282,7 @@ namespace EndlessHallway.Anomalies
             _lastDecision = decision;
 
             bool hasAnomaly = anomalyManager != null && anomalyManager.HasActiveAnomaly;
+            AnomalyId activeAnomaly = anomalyManager != null ? anomalyManager.ActiveAnomalyId : AnomalyId.None;
             bool correct = hasAnomaly ? decision == LoopDecision.GoBack : decision == LoopDecision.GoOn;
             _lastDecisionWasCorrect = correct;
 
@@ -314,7 +315,12 @@ namespace EndlessHallway.Anomalies
             _totalFailures++;
             OnDecisionEvaluated?.Invoke(decision, false, _currentLoop);
 
+            // Tell the player what they missed (the anomaly was captured before it was cleared above).
+            LastMissHint = BuildMissHint(decision, activeAnomaly);
             ApplyFailureConsequences(repositionPlayer);
+            if (_missHintRoutine != null) StopCoroutine(_missHintRoutine);
+            if (isActiveAndEnabled && Application.isPlaying)
+            _missHintRoutine = StartCoroutine(ShowMissHintAfterStory(LastMissHint));
             return false;
         }
 
@@ -472,6 +478,55 @@ namespace EndlessHallway.Anomalies
             if (playerRoot == null) return false;
             float z = playerRoot.position.z;
             return z >= corridorMinZ && z <= corridorMaxZ;
+        }
+
+        /// <summary>The last "what you missed" line shown after a wrong decision.</summary>
+        public string LastMissHint { get; private set; }
+        private Coroutine _missHintRoutine;
+
+        private System.Collections.IEnumerator ShowMissHintAfterStory(string hint)
+        {
+            // Let the failure's story line (bruise, lights, fold) read first, then explain the mistake.
+            yield return new WaitForSeconds(4.6f);
+            ShowDiegeticToast(hint, 6.5f);
+            _missHintRoutine = null;
+        }
+
+        public static string BuildMissHint(LoopDecision decision, AnomalyId missed)
+        {
+            if (decision == LoopDecision.GoBack || missed == AnomalyId.None)
+            {
+                return "Nothing had changed. When the hallway is exactly the same, take the lift up.";
+            }
+            return "You missed it: " + DescribeAnomaly(missed) + ". If anything has changed, use the Go Back plaque by the corridor entrance.";
+        }
+
+        public static string DescribeAnomaly(AnomalyId id)
+        {
+            switch (id)
+            {
+                case AnomalyId.Anomaly01_PaintingEyes: return "the woman in the corridor painting was watching you";
+                case AnomalyId.Anomaly02_PaintingDisappearance: return "the painting of the woman with the lamp was gone";
+                case AnomalyId.Anomaly03_WrongPainting: return "the painting of the woman with the lamp had been swapped";
+                case AnomalyId.Anomaly04_ElevatorOpen: return "the elevator gate stood open";
+                case AnomalyId.Anomaly05_ElevatorLight: return "the elevator buttons glowed a sickly colour";
+                case AnomalyId.Anomaly06_OpenRoomDoor: return "the door of Room 212 stood open";
+                case AnomalyId.Anomaly07_WrongRoomNumber: return "Room 214's plaque read 241";
+                case AnomalyId.Anomaly08_DistantFigure: return "a figure stood far down the hallway";
+                case AnomalyId.Anomaly09_MovingChair: return "the lobby chair had moved into the corridor";
+                case AnomalyId.Anomaly10_MissingFurniture: return "the corridor console table was gone";
+                case AnomalyId.Anomaly11_WrongWallpaper: return "part of the corridor wall was stained with mould";
+                case AnomalyId.Anomaly12_BloodMark: return "a dark mark had appeared on the corridor wall";
+                case AnomalyId.Anomaly13_NoticeboardChange: return "a note on the lobby corkboard had changed";
+                case AnomalyId.Anomaly14_MissingPin: return "one of the 11 pins on the corkboard was missing";
+                case AnomalyId.Anomaly15_ExtraPin: return "a twelfth pin had appeared on the corkboard";
+                case AnomalyId.Anomaly16_Wheelchair: return "the wheelchair had moved";
+                case AnomalyId.Anomaly17_RollingCan: return "the tin can rolled across the floor";
+                case AnomalyId.Anomaly18_Blackout: return "the corridor lights failed";
+                case AnomalyId.Anomaly19_Arachnid: return "something scuttled across the wall";
+                case AnomalyId.Anomaly20_IncidentReportRewrite: return "the incident report had a new line";
+                default: return "something in the hallway had changed";
+            }
         }
 
         private void ShowDiegeticToast(string msg, float duration)

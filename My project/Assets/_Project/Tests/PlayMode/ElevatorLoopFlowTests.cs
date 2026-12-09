@@ -266,5 +266,24 @@ namespace EndlessHallway.Tests.PlayMode
             yield return Ride();
             Assert.AreEqual(hadAnomaly ? 1 : 3, _loop.CurrentLoop, "The elevator keeps working after Continue.");
         }
+
+        [UnityTest]
+        public IEnumerator L07_AWrongRideSaysWhatChangedAndTheOpenGateAnomalyIsNeverRolled()
+        {
+            yield return Setup();
+            Assert.IsTrue(AnomalyManager.IsRetiredFromRandomSelection(AnomalyId.Anomaly04_ElevatorOpen),
+                "An open elevator gate is normal now, so it cannot be a random anomaly.");
+
+            _loop.BeginLoop(2, false, AnomalyId.Anomaly03_WrongPainting, false);
+            yield return null;
+            yield return WalkTheHallway();
+            yield return Ride();
+            Assert.AreEqual(ElevatorTransitOutcome.FailedLoop, _transit.LastOutcome);
+            StringAssert.Contains("painting", _loop.LastMissHint, "The player is told what they missed.");
+            StringAssert.Contains("Go Back plaque", _loop.LastMissHint, "...and what to do next time.");
+
+            Assert.AreEqual("Nothing had changed. When the hallway is exactly the same, take the lift up.",
+                LoopManager.BuildMissHint(LoopDecision.GoBack, AnomalyId.None));
+        }
     }
 }

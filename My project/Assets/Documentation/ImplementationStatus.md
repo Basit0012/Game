@@ -63,3 +63,11 @@ New: `Tests/PlayMode/ElevatorLoopFlowTests.cs`
 Updated: `FinaleGameplayTests.F01` now asserts that the stair climb is off and the stair door stays shut after unlock.
 
 Result (2026-12-09): full PlayMode suite **138 / 138 passed** (132 earlier tests + 6 new), zero compile errors.
+
+## 5. Follow-up: fairness after playtest (Loop 2 felt impossible)
+
+The playtest log showed the elevator working correctly. Loop 2 had an anomaly twice (wrong painting, then a blood mark), and riding up counted as "nothing changed", so the counter reset. The game never said what was missed.
+
+- **What you missed:** after a wrong decision, once the failure's story line, a toast names the change and the rule. Example: "You missed it: the painting of the woman with the lamp had been swapped. If anything has changed, use the Go Back plaque by the corridor entrance." A wrong Go Back says that nothing had changed. Text comes from `LoopManager.BuildMissHint` / `DescribeAnomaly`.
+- **ANOM_04 (elevator gate stands open)** is no longer rolled at random (`AnomalyManager.IsRetiredFromRandomSelection`). The player always steps out of an open gate now, so it could not be spotted. It can still be forced for tests and debugging.
+- Test `ElevatorLoopFlowTests.L07`. Full PlayMode suite: **139 / 139 passed**.
