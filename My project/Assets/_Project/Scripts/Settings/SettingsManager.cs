@@ -26,6 +26,7 @@ namespace EndlessHallway.Settings
         public const string AmbienceGroupName = "Ambience";
         public const string EffectsGroupName = "Effects";
         public const string VoiceGroupName = "Voice";
+        public const string AmbienceBedGroupName = "AmbienceBed";
         public const string AmbienceVolumeParam = "AmbienceVolume";
         public const string EffectsVolumeParam = "EffectsVolume";
         public const string VoiceVolumeParam = "VoiceVolume";
@@ -42,6 +43,7 @@ namespace EndlessHallway.Settings
         private AudioMixerGroup _ambienceGroup;
         private AudioMixerGroup _effectsGroup;
         private AudioMixerGroup _voiceGroup;
+        private AudioMixerGroup _ambienceBedGroup;
         private float _routingTimer;
         private string _filePath;
 
@@ -222,6 +224,8 @@ namespace EndlessHallway.Settings
             _ambienceGroup = FindGroup(AmbienceGroupName);
             _effectsGroup = FindGroup(EffectsGroupName);
             _voiceGroup = FindGroup(VoiceGroupName);
+            // Child of Ambience with its own duck parameter (horror layer); falls back to Ambience.
+            _ambienceBedGroup = FindGroup(AmbienceBedGroupName);
         }
 
         private AudioMixerGroup FindGroup(string groupName)
@@ -285,7 +289,7 @@ namespace EndlessHallway.Settings
             AudioManager audioManager = FindFirstObjectByType<AudioManager>();
             if (audioManager != null && _ambienceGroup != null)
             {
-                audioManager.AssignMixerGroups(_ambienceGroup, _effectsGroup);
+                audioManager.AssignMixerGroups(_ambienceBedGroup != null ? _ambienceBedGroup : _ambienceGroup, _effectsGroup);
             }
 
             AudioSource[] sources = FindObjectsByType<AudioSource>(FindObjectsInactive.Include, FindObjectsSortMode.None);

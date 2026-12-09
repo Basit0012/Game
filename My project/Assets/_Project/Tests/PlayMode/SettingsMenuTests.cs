@@ -147,7 +147,10 @@ namespace EndlessHallway.Tests.PlayMode
             Transform hum = audio.transform.Find("VentilationHumChannel");
             if (hum != null)
             {
-                Assert.AreEqual(SettingsManager.Instance.AmbienceGroup, hum.GetComponent<AudioSource>().outputAudioMixerGroup);
+                // Beds go to AmbienceBed (a child of Ambience, so the Ambience slider still governs them).
+                var bedGroup = hum.GetComponent<AudioSource>().outputAudioMixerGroup;
+                Assert.IsTrue(bedGroup == SettingsManager.Instance.AmbienceGroup || bedGroup.name == SettingsManager.AmbienceBedGroupName,
+                    "The hum must play through the ambience bus.");
             }
 
             AudioSource[] all = Object.FindObjectsByType<AudioSource>(FindObjectsSortMode.None);

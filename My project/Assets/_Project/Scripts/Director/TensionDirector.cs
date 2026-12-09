@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using EndlessHallway.Horror;
 using EndlessHallway.Player;
 using UnityEngine;
 
@@ -85,6 +86,14 @@ namespace EndlessHallway.Director
         private string _playerStateLabel = "Idle";
         private Func<float> _random01Provider;
 
+        // Horror layer: chapter profile, external gates (story-critical guard), handlers for new event types
+        private ChapterHorrorProfile _chapterProfile;
+        private readonly List<Func<ScareEvent, string>> _eligibilityGates = new List<Func<ScareEvent, string>>();
+        private readonly Dictionary<ScareEventType, Func<ScareEvent, bool>> _eventHandlers = new Dictionary<ScareEventType, Func<ScareEvent, bool>>();
+        private readonly List<ScareEvent> _candidateBuffer = new List<ScareEvent>();
+        private float _majorBusyUntil = -1f;
+        private string _lastRejectionSummary = "";
+
         public float CurrentDread => _currentDread;
         public float TargetDread => _targetDread;
         public int CurrentLoop => GetCurrentLoop();
@@ -100,6 +109,9 @@ namespace EndlessHallway.Director
         public TensionDirectorConfig Config => config;
         public IReadOnlyList<ScareEvent> ConfiguredEvents => scareEvents;
         public float SimulatedTime => _simulatedTime;
+        public ChapterHorrorProfile ActiveChapterProfile => _chapterProfile;
+        public bool IsMajorEventRunning => _simulatedTime < _majorBusyUntil;
+        public string LastRejectionSummary => _lastRejectionSummary;
 
         public event Action<float> OnDreadChanged;
         public event Action<ScareEvent> OnScareExecuted;
@@ -185,6 +197,83 @@ namespace EndlessHallway.Director
             autoRunInUpdate = autoTick;
             _currentDread = Mathf.Clamp(config.BaselineDread, 0f, config.MaxDread);
             _targetDread = _currentDread;
+        }
+
+        /// <summary>
+        /// Activates a chapter's horror profile: its events join the candidate list, its cooldown
+        /// scale applies, and categories it does not allow are refused. Null clears it.
+        /// </summary>
+        public void SetChapterProfile(ChapterHorrorProfile profile)
+        {
+            if (_chapterProfile == profile) return;
+            _chapterProfile = profile;
+            if (_scheduledEvent != null && !IsCandidate(_scheduledEvent))
+            {
+                _scheduledEvent = null;
+            }
+            Debug.Log($"[Director] chapter profile={(profile != null ? profile.name : "None")} intensity={(profile != null ? profile.Intensity.ToString() : "-")}");
+        }
+
+        /// <summary>
+        /// Adds a gate run after the built-in checks. Return a reason string to refuse, or null/empty to allow.
+        /// </summary>
+        public void AddEligibilityGate(Func<ScareEvent, string> gate)
+        {
+            if (gate != null && !_eligibilityGates.Contains(gate)) _eligibilityGates.Add(gate);
+        }
+
+        public void RemoveEligibilityGate(Func<ScareEvent, string> gate)
+        {
+            _eligibilityGates.Remove(gate);
+        }
+
+        /// <summary>
+        /// Registers the presenter for an event type (hauntings, Observer watch, memories, elevator,
+        /// signature scares). Returning true consumes the event; false falls through to the built-in bridges.
+        /// </summary>
+        public void RegisterEventHandler(ScareEventType type, Func<ScareEvent, bool> handler)
+        {
+            if (handler == null) _eventHandlers.Remove(type);
+            else _eventHandlers[type] = handler;
+        }
+
+        public void UnregisterEventHandler(ScareEventType type, Func<ScareEvent, bool> handler)
+        {
+            if (_eventHandlers.TryGetValue(type, out Func<ScareEvent, bool> current) && current == handler)
+            {
+                _eventHandlers.Remove(type);
+            }
+        }
+
+        public bool HasEventHandler(ScareEventType type) => _eventHandlers.ContainsKey(type);
+
+        /// <summary>The director's own events plus the active chapter's, without duplicates.</summary>
+        public IReadOnlyList<ScareEvent> GetCandidateEvents()
+        {
+            _candidateBuffer.Clear();
+            foreach (ScareEvent ev in scareEvents)
+            {
+                if (ev != null && !_candidateBuffer.Contains(ev)) _candidateBuffer.Add(ev);
+            }
+            if (_chapterProfile != null)
+            {
+                foreach (ScareEvent ev in _chapterProfile.AllEvents())
+                {
+                    if (!_candidateBuffer.Contains(ev)) _candidateBuffer.Add(ev);
+                }
+            }
+            return _candidateBuffer;
+        }
+
+        private bool IsCandidate(ScareEvent evt)
+        {
+            if (scareEvents.Contains(evt)) return true;
+            if (_chapterProfile == null) return false;
+            foreach (ScareEvent ev in _chapterProfile.AllEvents())
+            {
+                if (ev == evt) return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -293,7 +382,8 @@ namespace EndlessHallway.Director
         public void EvaluateAllEventEligibility(List<EventEligibilityInfo> results)
         {
             results.Clear();
-            foreach (ScareEvent ev in scareEvents)
+            var candidates = new List<ScareEvent>(GetCandidateEvents());
+            foreach (ScareEvent ev in candidates)
             {
                 if (ev == null)
                 {
@@ -350,6 +440,31 @@ namespace EndlessHallway.Director
                 return false;
             }
 
+            if (_chapterProfile != null && !_chapterProfile.AllowsCategory(evt.Category))
+            {
+                rejectionReason = "ChapterCategoryBlocked";
+                return false;
+            }
+
+            if (evt.OncePerRun && ScareHistory.HasPlayed(evt))
+            {
+                rejectionReason = "AlreadyPlayedThisRun";
+                return false;
+            }
+
+            if (!PassesStoryFlags(evt, out string flagReason))
+            {
+                rejectionReason = flagReason;
+                return false;
+            }
+
+            if (evt.Category >= HorrorCategory.Major && IsMajorEventRunning)
+            {
+                remainingCooldown = _majorBusyUntil - _simulatedTime;
+                rejectionReason = "MajorEventRunning";
+                return false;
+            }
+
             if (evt.IsMajorScare)
             {
                 float majorRem = GetMajorScareCooldownRemaining();
@@ -377,6 +492,44 @@ namespace EndlessHallway.Director
                 return false;
             }
 
+            for (int i = 0; i < _eligibilityGates.Count; i++)
+            {
+                string gateReason = _eligibilityGates[i](evt);
+                if (!string.IsNullOrEmpty(gateReason))
+                {
+                    rejectionReason = gateReason;
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool PassesStoryFlags(ScareEvent evt, out string reason)
+        {
+            reason = string.Empty;
+            string[] required = evt.RequiredStoryFlags;
+            string[] blocked = evt.BlockedStoryFlags;
+            if (required.Length == 0 && blocked.Length == 0) return true;
+
+            EndlessHallway.Progression.GameSession session = EndlessHallway.Progression.GameSession.Instance;
+            for (int i = 0; i < required.Length; i++)
+            {
+                if (string.IsNullOrEmpty(required[i])) continue;
+                if (session == null || !session.HasStoryFlag(required[i]))
+                {
+                    reason = "StoryFlagMissing:" + required[i];
+                    return false;
+                }
+            }
+            for (int i = 0; i < blocked.Length; i++)
+            {
+                if (!string.IsNullOrEmpty(blocked[i]) && session != null && session.HasStoryFlag(blocked[i]))
+                {
+                    reason = "StoryFlagBlocked:" + blocked[i];
+                    return false;
+                }
+            }
             return true;
         }
 
@@ -428,8 +581,10 @@ namespace EndlessHallway.Director
 
             var eligible = new List<ScareEvent>();
             float totalWeight = 0f;
+            var rejectionSummary = new System.Text.StringBuilder();
 
-            foreach (ScareEvent ev in scareEvents)
+            var candidates = new List<ScareEvent>(GetCandidateEvents());
+            foreach (ScareEvent ev in candidates)
             {
                 if (ev == null) continue;
                 if (CheckEligibility(ev, out string reason, out _))
@@ -437,11 +592,26 @@ namespace EndlessHallway.Director
                     eligible.Add(ev);
                     totalWeight += ev.Weight;
                 }
-                else if (logRejections)
+                else
                 {
-                    LogRejected(ev, reason);
-                    OnScareRejected?.Invoke(ev, reason);
+                    if (rejectionSummary.Length < 600) rejectionSummary.Append(ev.EventId).Append('=').Append(reason).Append(' ');
+                    if (logRejections)
+                    {
+                        LogRejected(ev, reason);
+                        OnScareRejected?.Invoke(ev, reason);
+                    }
                 }
+            }
+            _lastRejectionSummary = rejectionSummary.ToString();
+
+            // Story-critical events pre-empt everything else; otherwise selection stays weighted.
+            HorrorCategory top = HorrorCategory.Ambient;
+            foreach (ScareEvent ev in eligible) if (ev.Category > top) top = ev.Category;
+            if (top == HorrorCategory.StoryCritical)
+            {
+                eligible.RemoveAll(ev => ev.Category != HorrorCategory.StoryCritical);
+                totalWeight = 0f;
+                foreach (ScareEvent ev in eligible) totalWeight += ev.Weight;
             }
 
             if (eligible.Count == 0 || totalWeight <= 0f)
@@ -625,6 +795,15 @@ namespace EndlessHallway.Director
             _hasAnyScareOccurred = true;
             _lastScareId = evt.EventId;
 
+            if (evt.OncePerRun)
+            {
+                ScareHistory.MarkPlayed(evt);
+            }
+            if (evt.Category >= HorrorCategory.Major)
+            {
+                _majorBusyUntil = _simulatedTime + Mathf.Max(1f, evt.EventDurationSeconds);
+            }
+
             if (evt.EventType == ScareEventType.FalseSafety)
             {
                 _falseSafetyTimer = evt.EventDurationSeconds > 0f ? evt.EventDurationSeconds : config.FalseSafetyRequiredSeconds;
@@ -639,12 +818,30 @@ namespace EndlessHallway.Director
             }
 
             DispatchToIntegrations(evt);
-            Debug.Log($"[Director] event={evt.EventId} executed");
+            Debug.Log($"[Director] event={evt.EventId} type={evt.EventType} category={evt.Category} chapter={(_chapterProfile != null ? _chapterProfile.Chapter : 0)} executed");
             OnScareExecuted?.Invoke(evt);
         }
 
         private void DispatchToIntegrations(ScareEvent evt)
         {
+            if (_eventHandlers.TryGetValue(evt.EventType, out Func<ScareEvent, bool> handler))
+            {
+                bool handled = false;
+                try
+                {
+                    handled = handler(evt);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                }
+                if (handled)
+                {
+                    return;
+                }
+                // Declined: fall through to the built-in bridges (e.g. AudioManager for plain stingers).
+            }
+
             switch (evt.EventType)
             {
                 case ScareEventType.AudioStinger:
@@ -860,7 +1057,8 @@ namespace EndlessHallway.Director
         {
             if (evt == null || evt.CooldownSeconds <= 0f) return 0f;
             if (!_lastExecutedTimeByEvent.TryGetValue(evt, out float lastTime)) return 0f;
-            return Mathf.Max(0f, (lastTime + evt.CooldownSeconds) - _simulatedTime);
+            float scale = _chapterProfile != null ? _chapterProfile.CooldownScale : 1f;
+            return Mathf.Max(0f, (lastTime + evt.CooldownSeconds * scale) - _simulatedTime);
         }
 
         public float GetMajorScareCooldownRemaining()

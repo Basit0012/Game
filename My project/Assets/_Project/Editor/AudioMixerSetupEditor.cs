@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using EndlessHallway.Horror;
 using EndlessHallway.Settings;
 using UnityEditor;
 using UnityEngine;
@@ -49,9 +50,16 @@ namespace EndlessHallway.EditorTools
             EnsureGroup(mixer, controller, controllerType, groupType, master, SettingsManager.EffectsGroupName);
             EnsureGroup(mixer, controller, controllerType, groupType, master, SettingsManager.VoiceGroupName);
 
+            // Horror layer: stingers get their own child of Effects (so the Effects slider still governs
+            // them), and the ambience bed gets a child of Ambience with a separate duck parameter so
+            // scare ducking never fights the Ambience slider.
+            EnsureGroup(mixer, controller, controllerType, groupType, FindGroup(mixer, SettingsManager.EffectsGroupName), HorrorAudioController.HorrorGroupName);
+            EnsureGroup(mixer, controller, controllerType, groupType, FindGroup(mixer, SettingsManager.AmbienceGroupName), HorrorAudioController.AmbienceBedGroupName);
+
             Expose(controller, controllerType, groupType, pathType, exposedType, mixer, SettingsManager.AmbienceGroupName, SettingsManager.AmbienceVolumeParam);
             Expose(controller, controllerType, groupType, pathType, exposedType, mixer, SettingsManager.EffectsGroupName, SettingsManager.EffectsVolumeParam);
             Expose(controller, controllerType, groupType, pathType, exposedType, mixer, SettingsManager.VoiceGroupName, SettingsManager.VoiceVolumeParam);
+            Expose(controller, controllerType, groupType, pathType, exposedType, mixer, HorrorAudioController.AmbienceBedGroupName, HorrorAudioController.AmbienceBedDuckParam);
 
             EditorUtility.SetDirty(controller);
             AssetDatabase.SaveAssets();
@@ -61,7 +69,7 @@ namespace EndlessHallway.EditorTools
 
         private static void EnsureGroup(AudioMixer mixer, UnityEngine.Object controller, Type controllerType, Type groupType, object master, string name)
         {
-            if (FindGroup(mixer, name) != null)
+            if (FindGroup(mixer, name) != null || master == null)
             {
                 return;
             }

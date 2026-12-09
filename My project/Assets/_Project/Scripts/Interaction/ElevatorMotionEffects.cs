@@ -68,6 +68,7 @@ namespace EndlessHallway.Interaction
         public bool IsAwayShaftVisible => _innerWall != null && _innerWall.gameObject.activeSelf;
         public float NeedleAngle => _needlePivot != null ? NormalizeAngle(_needlePivot.localEulerAngles.x) : 0f;
         public bool IsShakingCamera => _shaking;
+        public bool IsPlayerInCabin => PlayerInCabin();
         public Transform BeamForTesting(int index) => _beams[index];
 
         private void Awake()

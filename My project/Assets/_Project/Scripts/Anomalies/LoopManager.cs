@@ -67,6 +67,9 @@ namespace EndlessHallway.Anomalies
         public int TotalCorrectDecisions => _totalCorrectDecisions;
         public bool IsPlayerInCorridor => IsPositionInsideCorridor();
         public bool IsGameplayPaused => _isGameplayPaused;
+        public float CorridorMinZ => corridorMinZ;
+        public float CorridorMaxZ => corridorMaxZ;
+        public bool IsDecisionCoolingDown => _decisionCooldownRemaining > 0f;
         public float ScareIntensityMultiplier => 1.0f + Mathf.Min(0.4f, _currentLoop * 0.04f);
 
         public LoopState CurrentLoopState => _loopState;

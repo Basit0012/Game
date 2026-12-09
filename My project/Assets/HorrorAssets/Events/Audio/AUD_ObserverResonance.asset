@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14756dda73c28294e9ef3d95e969af81, type: 3}
+  m_Name: AUD_ObserverResonance
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Horror.AudioEventDefinition
+  eventId: AUD_ObserverResonance
+  clips:
+  - {fileID: 8300000, guid: a86963df5bfbbe2479a67d00532ba822, type: 3}
+  - {fileID: 8300000, guid: 8f452c5195bb29d458111f8b97d86be8, type: 3}
+  route: 1
+  spatialBlend: 1
+  minDistance: 1.5
+  maxDistance: 20
+  rolloff: 0
+  dopplerLevel: 0
+  spread: 0
+  volumeRange: {x: 0.6, y: 0.8}
+  pitchRange: {x: 0.96, y: 1.04}
+  loop: 0
+  fadeInSeconds: 0
+  cooldownSeconds: 0
+  priority: 64
