@@ -458,6 +458,10 @@ namespace EndlessHallway.Anomalies
             }
         }
 
+        /// <summary>Where every loop puts the player in the lobby.</summary>
+        public Vector3 LoopStartPosition => loopStartPosition;
+        public Quaternion LoopStartRotation => Quaternion.Euler(loopStartEuler);
+
         private void ResetPlayerToLobbyStart()
         {
             if (playerRoot == null) return;

@@ -24,7 +24,7 @@ looks straight at it.
 | Name | Who | Where they appear |
 |---|---|---|
 | **Daniel Reyes** | The player. Ran from the building the night Imogen called. Returns fifty years later. | Chapter arrival lines (`DANIEL`), the wet portrait, the ledger, the Observer's face ("Dan.") |
-| **Imogen Hale** | Daniel's wife, investigator on Claim 4471-M. Became the "second subject". | Prologue voice, the case notebook, the Incident Report rewrite, the failure toast |
+| **Imogen Hale** | Daniel's wife, investigator on Claim 4471-M. Became the "second subject". | The case notebook, the Incident Report rewrite, the failure toast |
 | **Aurelio Marrow** | Owner of Marrow Point. Keeps the ledger. Never seen. | Notebook pages 1, 5 and 7; the attic ledger |
 | **The Observer** | Daniel's guilt. Walks the way he walks. Breaks when looked at. | Loop failures, the chase, the attic face reveal |
 
@@ -77,6 +77,25 @@ The pages build one argument: the building takes people, it tests whether you no
 ledger needs someone who walked away. Page 8 is written to Dan, and points him at the Observer,
 which sets up the attic.
 
+## Opening cinematic
+
+A narrator (one deep, restrained voice) speaks over Marrow Point at night. It sets the place, the
+eleven pins, the stopped clocks, Daniel's return, the humming in the walls, the eight loops, the
+rule (*go back* / *go on*) and the thing that walks the way you walk. It never names Imogen and
+never tells the night of the phone call: the player learns those from the notebook and the loops.
+
+| Line | Text |
+|---|---|
+| VO_01 | Marrow Point. The rain has not stopped... since nineteen seventy-four. |
+| VO_02 | Eleven names went up on the lobby board. Eleven people who checked in... and never checked out. |
+| VO_03 | The clocks still keep time here. They just cannot agree on which night it is. |
+| VO_04 | Fifty years later, Daniel Reyes has come back. One night, he tells himself. Only one. |
+| VO_05 | Somewhere in the walls... someone is still humming. |
+| VO_06 | The hallway will repeat itself. Eight times. Learn its face. |
+| VO_07 | If anything has changed... go back. If nothing has... go on. |
+| VO_08 | And if something walks the way you walk... turn around. Look at it. It cannot stand to be seen. |
+| VO_09 | Welcome back, Mr. Reyes. |
+
 ## Endings
 
 | Ending | Choice | Meaning |
@@ -86,8 +105,8 @@ which sets up the attic.
 
 ## Language and tone
 
-- Hindi and Urdu lines are Imogen's and Daniel's private language. Keep them short, untranslated
-  on screen in the prologue, and translated here.
+- Hindi and Urdu lines are Imogen's and Daniel's private language. Keep them short, and
+  translated here.
   - *lori*: lullaby.
   - *"Tum jab bhi bulaogi... main aaunga."*: "Whenever you call... I will come."
   - *"Daniel... uthao na... main abhi bhi yahin hoon..."*: "Daniel... pick up... I'm still here..."
@@ -100,7 +119,8 @@ which sets up the attic.
 
 | Text | File |
 |---|---|
-| Prologue pages | `Resources/Story/OpeningStory.asset` |
+| Opening cinematic: shots and cues | `Resources/Story/OpeningCinematic.asset` (built by `Editor/OpeningCinematicBuilder.cs`) |
+| Opening cinematic: narration | `Tools/IntroVoiceover/lines.json`, voiced into `Assets/Audio/Intro/Voiceover/` |
 | Chapter cards, objectives, arrival lines, notebook pages, finale objectives | `Resources/Story/Chapters.asset` |
 | Incident Report, noticeboard, failure toasts | `Scripts/Anomalies/` (NoticeboardPinSystem, LoopManager) |
 | Attic portrait, ledger, endings | `Scripts/Finale/` and the attic props in the scene |

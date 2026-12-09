@@ -1,0 +1,43 @@
+{
+  "model": "gemini-3.8-flash-tts",
+  "voice": "Algenib",
+  "style": "a deep, low, restrained male narrator; slow and unhurried, quiet and close to the microphone, grave and calm, measured pauses; never theatrical",
+  "lines": [
+    {
+      "id": "VO_01_Rain",
+      "text": "Marrow Point. The rain has not stopped... since nineteen seventy-four."
+    },
+    {
+      "id": "VO_02_Pins",
+      "text": "Eleven names went up on the lobby board. Eleven people who checked in... and never checked out."
+    },
+    {
+      "id": "VO_03_Clocks",
+      "text": "The clocks still keep time here. They just cannot agree on which night it is."
+    },
+    {
+      "id": "VO_04_Return",
+      "text": "Fifty years later, Daniel Reyes has come back. One night, he tells himself. Only one."
+    },
+    {
+      "id": "VO_05_Humming",
+      "text": "Somewhere in the walls... someone is still humming."
+    },
+    {
+      "id": "VO_06_Hallway",
+      "text": "The hallway will repeat itself. Eight times. Learn its face."
+    },
+    {
+      "id": "VO_07_Rule",
+      "text": "If anything has changed... go back. If nothing has... go on."
+    },
+    {
+      "id": "VO_08_Follower",
+      "text": "And if something walks the way you walk... turn around. Look at it. It cannot stand to be seen."
+    },
+    {
+      "id": "VO_09_Welcome",
+      "text": "Welcome back, Mr. Reyes."
+    }
+  ]
+}

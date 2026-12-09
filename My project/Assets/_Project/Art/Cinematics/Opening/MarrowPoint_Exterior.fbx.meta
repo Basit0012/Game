@@ -3,7 +3,52 @@ guid: 2eede77265e34314ba5ef1fdc2c68739
 ModelImporter:
   serializedVersion: 24200
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_BrushedBrass
+    second: {fileID: 2100000, guid: 15c5267b90494a0469f8a34d25350f35, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_DarkGlass
+    second: {fileID: 2100000, guid: 347c4ad16ecee4a46b745fd337aa3206, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_DarkMetal
+    second: {fileID: 2100000, guid: 3d4411e4a9aeac741ae8289667f203ec, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_DarkWood
+    second: {fileID: 2100000, guid: 7b71ec5c149a1384bbcbe67d02a57193, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_FacadeBrick
+    second: {fileID: 2100000, guid: 3266b7d25cdc06d4a89116e603e27194, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_SidewalkStone
+    second: {fileID: 2100000, guid: f0fb066abe4cfad499ea5f6a52c89167, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WarmWindowGlow
+    second: {fileID: 2100000, guid: edcf4186e7a597a46859a7e49c81faa7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WetAsphalt
+    second: {fileID: 2100000, guid: edf79fee106362743a6abc429bb08a48, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_WetPuddle
+    second: {fileID: 2100000, guid: 63ad3e4bad98f904cb17d0b278b20171, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

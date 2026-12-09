@@ -110,6 +110,22 @@ attribution, download date, the game copy under `Assets/HorrorAssets/`, the arch
 
 Credit (optional, not required by the licence): *Sound effects from Mixkit (mixkit.co).*
 
+### Opening cinematic narration (9 files, generated 2026-12-09)
+
+- **What:** the narrator's lines in the opening cinematic, `Assets/Audio/Intro/Voiceover/VO_01_Rain.wav` … `VO_09_Welcome.wav`.
+- **Source:** AI-generated speech from Google's Gemini API, model `gemini-3.8-flash-tts`, prebuilt voice **Algenib**, through the
+  Interactions endpoint (`POST /v1beta/interactions`). The script and voice settings are in `Tools/IntroVoiceover/lines.json`; the
+  generator is `Tools/IntroVoiceover/generate_voiceover.py`. The project owner authorised the use of Google AI Studio / the Gemini API.
+  The API key comes from the `GEMINI_API_KEY` environment variable and is not stored in the project.
+- **Words:** written for this game (see the Story Bible). No third-party text.
+- **Terms:** generated under the owner's Google AI Studio account and the Gemini API Additional Terms of Service. Read the current
+  terms for commercial use, and declare AI-generated audio where a store requires it (for example Steam's AI content disclosure),
+  before release. Free-tier requests may be used by Google to improve its products.
+- **Processing:** 24 kHz mono 16-bit PCM WAV as returned. Ends trimmed of digital silence, 8 ms fades, then normalised so speech
+  RMS sits at -20 dBFS with a -1 dBFS peak ceiling (numpy).
+- **Import:** `Editor/IntroVoiceoverImportPostprocessor.cs`: mono, Vorbis 0.85, decompress on load, preloaded.
+- **Playback:** the Voice mixer group, head-locked.
+
 ## Existing audio (`Art/DownloadedAssets/08_Audio/`)
 
 | Folder | Source | Author | Licence | Status |
@@ -306,3 +322,9 @@ Corridor Hotel by helyxsilveira, CC BY 4.0
 (+ the Observer model's author once confirmed)
 CC0 assets courtesy of Poly Haven, ambientCG, Kenney and OpenGameArt contributors.
 ```
+
+## Lift telephone voice (1 file, added 2026-12-09)
+
+| File | Source | Processing |
+|---|---|---|
+| `Assets/_Project/Resources/Audio/Lift_Telephone_Voice.wav` | Supplied by the project owner as `voice.mp4` for the lift's emergency telephone | Audio track extracted with the Windows Media Foundation transcoder, mixed to mono and peak-normalised to -3 dBFS; 16.4 s, 48 kHz |

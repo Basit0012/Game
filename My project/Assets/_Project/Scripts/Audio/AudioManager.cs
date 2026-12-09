@@ -728,14 +728,12 @@ namespace EndlessHallway.Audio
                 }
             }
 
-            if (_ventilationHumSource != null)
+            // The game-wide ventilation drone (engine/computer hum) looped under everything and
+            // wore on players, so it no longer plays. The channel stays for routing; the elevator
+            // zone still uses those loops locally.
+            if (_ventilationHumSource != null && _ventilationHumSource.isPlaying)
             {
-                _ventilationHumSource.clip = PickRandomClip(config.VentilationHumLoops);
-                _ventilationHumSource.loop = true;
-                if (_ventilationHumSource.clip != null && !_ventilationHumSource.isPlaying)
-                {
-                    _ventilationHumSource.Play();
-                }
+                _ventilationHumSource.Stop();
             }
 
             SwapRoomZoneLoop(_activeZoneType);

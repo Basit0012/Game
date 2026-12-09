@@ -1301,7 +1301,7 @@ namespace EndlessHallway.Editor
             GameObject ambGo = new GameObject("HotelAmbienceAudio");
             ambGo.transform.SetParent(lightRoot, false);
             var src = ambGo.AddComponent<AudioSource>();
-            src.clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{ArtBase}/08_Audio/Ambience/Ambient_Horror/ambient_horror_0.ogg");
+            src.clip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/HorrorAssets/Audio/Ambient/RoomTone_Dark_Loop_01.wav"); // room tone, not music
             src.loop = true;
             src.volume = 0.25f;
             src.spatialBlend = 0f;
