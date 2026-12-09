@@ -36,6 +36,9 @@ namespace EndlessHallway.Anomalies
         [SerializeField] private float goOnThresholdZ = 61.8f;
         [SerializeField] private float goBackThresholdZ = 1.2f;
         [SerializeField] private bool enableMovementDecisionThresholds = true;
+        [Tooltip("Legacy: walking past the stair foot (Go On) or the corridor start (Go Back) submits a decision. " +
+                 "Off: Go On is the elevator ride (ElevatorLoopTransit) and Go Back is the plaque. Observation tracking still runs.")]
+        [SerializeField] private bool useWalkingDecisionLines = false;
         [SerializeField] private bool autoStartFirstLoop = true;
 
         private int _currentLoop = 1;
@@ -49,6 +52,9 @@ namespace EndlessHallway.Anomalies
         private Vector3 _lastTrackedPlayerPos;
         private bool _hasLastTrackedPos;
         private float _decisionCooldownRemaining;
+        private bool _hasFailureObserverAnchor;
+        private Vector3 _failureObserverPosition;
+        private Vector3 _failureObserverFacing;
 
         private bool _hasFourFingerBruise;
         private bool _isAtticReady;
@@ -70,6 +76,8 @@ namespace EndlessHallway.Anomalies
         public float CorridorMinZ => corridorMinZ;
         public float CorridorMaxZ => corridorMaxZ;
         public bool IsDecisionCoolingDown => _decisionCooldownRemaining > 0f;
+        public bool UsesWalkingDecisionLines => useWalkingDecisionLines;
+        public bool IsExploring => _loopState == LoopState.Exploring;
         public float ScareIntensityMultiplier => 1.0f + Mathf.Min(0.4f, _currentLoop * 0.04f);
 
         public LoopState CurrentLoopState => _loopState;
@@ -201,7 +209,7 @@ namespace EndlessHallway.Anomalies
                 BeginLoop(MaxLoops, true, null, true);
                 _loopState = LoopState.AtticReady;
                 _isAtticReady = true;
-                Debug.Log("[Loop] Checkpoint restored: Loop 8 cleared, attic stairs open.");
+                Debug.Log("[Loop] Checkpoint restored: Loop 8 cleared, the lift goes to the attic.");
                 OnFinalLoopCompleted();
                 return;
             }
@@ -289,8 +297,8 @@ namespace EndlessHallway.Anomalies
                 {
                     _loopState = LoopState.AtticReady;
                     _isAtticReady = true;
-                    Debug.Log("[Loop] Loop 8 cleared cleanly. Staircase to Attic awaits (Phase 6).");
-                    ShowDiegeticToast("The brass counter settles at 8. The attic stairs wait ahead.", 4.5f);
+                    Debug.Log("[Loop] Loop 8 cleared cleanly. The lift will take the player to the attic (Phase 6).");
+                    ShowDiegeticToast("The brass counter settles at 8. The lift will take you up to the attic.", 4.5f);
                     OnFinalLoopCompleted();
                     return true;
                 }
@@ -308,6 +316,22 @@ namespace EndlessHallway.Anomalies
 
             ApplyFailureConsequences(repositionPlayer);
             return false;
+        }
+
+        /// <summary>
+        /// One-shot: where the Observer should appear if the next decision fails (e.g. outside the
+        /// elevator gate, instead of 9 m down the world z axis from a player standing in the cabin).
+        /// </summary>
+        public void SetFailureObserverAnchor(Vector3 position, Vector3 facing)
+        {
+            _hasFailureObserverAnchor = true;
+            _failureObserverPosition = position;
+            _failureObserverFacing = facing.sqrMagnitude > 0.001f ? facing.normalized : -Vector3.forward;
+        }
+
+        public void ClearFailureObserverAnchor()
+        {
+            _hasFailureObserverAnchor = false;
         }
 
         public void SetGameplayPaused(bool paused)
@@ -349,7 +373,7 @@ namespace EndlessHallway.Anomalies
                 lightingController?.TriggerBlackout(3.2f, true);
                 if (observerAI != null && playerRoot != null)
                 {
-                    observerAI.AppearAt(playerRoot.position + Vector3.forward * 9f, -Vector3.forward, ObserverState.Lowered, "LoopFailureMid");
+                    observerAI.AppearAt(FailureObserverPosition(9f), FailureObserverFacing(), ObserverState.Lowered, "LoopFailureMid");
                 }
                 ShowDiegeticToast("A four-finger bruise aches along your wrist.", 4.0f);
             }
@@ -364,7 +388,7 @@ namespace EndlessHallway.Anomalies
                 cameraHorrorController?.TriggerHallwayFoldPulse(1.5f);
                 if (observerAI != null && playerRoot != null)
                 {
-                    observerAI.AppearAt(playerRoot.position + Vector3.forward * 10f, -Vector3.forward, ObserverState.Watching, "LoopFailureFold");
+                    observerAI.AppearAt(FailureObserverPosition(10f), FailureObserverFacing(), ObserverState.Watching, "LoopFailureFold");
                     observerAI.TriggerFullChase(null);
                 }
                 ShowDiegeticToast("The hallway folds around you. Second subject: I. Hale.", 4.5f);
@@ -373,7 +397,18 @@ namespace EndlessHallway.Anomalies
             Debug.Log($"[Loop] Incorrect decision on Loop {failedFromLoop}. TotalFailures={_totalFailures}, Bruise={_hasFourFingerBruise}, Pins={(noticeboardPinSystem != null ? noticeboardPinSystem.ActivePinCount : 11)}");
             OnFailureConsequenceApplied?.Invoke(_totalFailures);
 
+            _hasFailureObserverAnchor = false;
             BeginLoop(1, null, null, repositionPlayer);
+        }
+
+        private Vector3 FailureObserverPosition(float aheadMeters)
+        {
+            return _hasFailureObserverAnchor ? _failureObserverPosition : playerRoot.position + Vector3.forward * aheadMeters;
+        }
+
+        private Vector3 FailureObserverFacing()
+        {
+            return _hasFailureObserverAnchor ? _failureObserverFacing : -Vector3.forward;
         }
 
         private void EvaluatePlayerMovementThresholds()
@@ -402,7 +437,7 @@ namespace EndlessHallway.Anomalies
                 _hasObservationCheckpoint = true;
             }
 
-            if (!_hasObservationCheckpoint)
+            if (!_hasObservationCheckpoint || !useWalkingDecisionLines)
             {
                 return;
             }

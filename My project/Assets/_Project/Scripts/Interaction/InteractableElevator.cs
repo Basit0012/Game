@@ -83,6 +83,8 @@ namespace EndlessHallway.Interaction
         public bool IsMoving => _state == ElevatorState.Arriving || _state == ElevatorState.Riding;
         /// <summary>True while any sequence (travel or a door phase) is running; button presses are refused.</summary>
         public bool IsBusy => _sequence != null;
+        /// <summary>Where the next ride goes, shown on the interior prompt (set by ElevatorLoopTransit).</summary>
+        public string DestinationLabel { get; set; }
         public int CompletedRides { get; private set; }
         public float ArrivalSeconds => arrivalSeconds;
         public float RideSeconds => rideSeconds;
@@ -130,7 +132,7 @@ namespace EndlessHallway.Interaction
                     case ElevatorState.Opening: return string.Empty;
                     case ElevatorState.Closing: return _waitingForClearDoorway ? "Gate obstructed - step inside" : string.Empty;
                     case ElevatorState.Away: return string.Empty;
-                    default: return "Press for Floor 2";
+                    default: return "Press for " + (string.IsNullOrEmpty(DestinationLabel) ? "Floor 2" : DestinationLabel);
                 }
             }
         }

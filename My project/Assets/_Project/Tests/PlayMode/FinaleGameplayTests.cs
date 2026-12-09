@@ -48,7 +48,7 @@ namespace EndlessHallway.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator F01_AtticGateStartsLockedAndUnlocksTheSixteenStepAscent()
+        public IEnumerator F01_AtticGateStartsLockedAndUnlocksTheElevatorRouteNotTheStairs()
         {
             GameObject barrier = GameObject.Find("AtticBarrier");
             FinaleStaircase staircase = Object.FindFirstObjectByType<FinaleStaircase>();
@@ -69,7 +69,10 @@ namespace EndlessHallway.Tests.PlayMode
             Assert.That(_finale.CurrentStage, Is.EqualTo(FinaleStage.AtticUnlocked));
             Assert.That(staircase.IsAtticUnlocked, Is.True);
             Assert.That(barrier.activeSelf, Is.False, "The earned attic gate must remove the physical barrier.");
-            Assert.That(door.IsOpen, Is.True, "The attic door must be open once the attic is earned.");
+            // The elevator carries the player up (ElevatorLoopTransit); the stairs are scenery and
+            // end at the shut attic door, and their climb trigger is off.
+            Assert.That(staircase.IsStairClimbEnabled, Is.False, "The staircase does not drive the finale.");
+            Assert.That(door.IsOpen, Is.False, "The stair door stays shut: the attic is reached by elevator.");
 
             _finale.UnlockAtticSequence();
             Assert.That(_finale.CurrentStage, Is.EqualTo(FinaleStage.AtticUnlocked),

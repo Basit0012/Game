@@ -285,7 +285,10 @@ namespace EndlessHallway.Finale
             }
 
             staircase?.UnlockAttic();
-            atticDoor?.SetOpen(true);
+            if (staircase != null && staircase.IsStairClimbEnabled)
+            {
+                atticDoor?.SetOpen(true);
+            }
             observerFinale?.PrepareForFinale();
 
             if (ledgerObject != null)
@@ -304,7 +307,9 @@ namespace EndlessHallway.Finale
             }
 
             SetStage(FinaleStage.AtticUnlocked);
-            finaleUI?.ShowNarration("The brass counter settles at eight. Above you, the attic door opens.", 5.0f);
+            finaleUI?.ShowNarration(staircase != null && staircase.IsStairClimbEnabled
+                ? "The brass counter settles at eight. Above you, the attic door opens."
+                : "The brass counter settles at eight. The lift will take you up to the attic.", 5.0f);
             finaleUI?.ShowCenterLine("ATTIC", 3.0f);
             PlayClip(atticUnlockClip, GetAtticDoorPosition(), 0.9f);
             cameraHorrorController?.TriggerImpact(0.25f);
@@ -312,7 +317,7 @@ namespace EndlessHallway.Finale
             _saveData.atticUnlocked = true;
             SaveProgress();
 
-            Debug.Log("[Finale] Attic sequence unlocked. The sixteen steps are open.");
+            Debug.Log("[Finale] Attic sequence unlocked. The lift goes to the attic.");
         }
 
         public void NotifyStaircaseStarted()
@@ -325,6 +330,21 @@ namespace EndlessHallway.Finale
             SetStage(FinaleStage.StaircaseClimb);
             finaleUI?.ShowNarration("Sixteen steps. Behind you, a second set begins.", 5.0f);
             audioManager?.TriggerBehindPlayerBreathing();
+        }
+
+        /// <summary>
+        /// Elevator route: the lift has delivered the player to the attic landing. Returns true if
+        /// the finale accepted the arrival (attic unlocked and not yet entered).
+        /// </summary>
+        public bool ArriveInAtticByElevator()
+        {
+            if (_stage != FinaleStage.AtticUnlocked)
+            {
+                return false;
+            }
+
+            NotifyPlayerEnteredAttic();
+            return _stage == FinaleStage.AtticEntered;
         }
 
         public void NotifyPlayerEnteredAttic()

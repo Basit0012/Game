@@ -16,8 +16,8 @@ MonoBehaviour:
   - loop: 1
     numeral: I
     title: CHECK-IN
-    objective: Walk the hallway. If anything has changed, go back. If nothing has,
-      go on.
+    objective: 'Walk the hallway. If anything has changed, go back to the plaque. If
+      nothing has, go on: take the lift up.'
     arrivalLine: Fifty years. Same carpet. Same smell of rain.
     notebookDate: 3 OCTOBER 1974
     notebookEntry: Claim 4471-M. Eleven residents of Marrow Point reported missing
@@ -90,13 +90,13 @@ MonoBehaviour:
     loop: 9
     numeral: IX
     title: THE LEDGER
-    objective: The stairs are open. Climb to the attic.
+    objective: The lift is waiting. Ride it up to the attic.
     arrivalLine: Marrow's ledger is up there. Every name that never left.
     notebookDate: 
     notebookEntry: 
   finaleObjectives:
   - stage: 1
-    objective: The stairs are open. Climb to the attic.
+    objective: The lift is waiting. Ride it up to the attic.
   - stage: 2
     objective: Keep climbing.
   - stage: 3

@@ -90,7 +90,7 @@ namespace EndlessHallway.Story
             return null;
         }
 
-        public const string DefaultObjective = "Walk the hallway. If anything has changed, go back. If nothing has, go on.";
+        public const string DefaultObjective = "Walk the hallway. If anything has changed, go back to the plaque. If nothing has, go on: take the lift up.";
 
         public void FillDefaults()
         {
@@ -114,12 +114,12 @@ namespace EndlessHallway.Story
                     "Whatever follows me walks the way I walk."),
             };
 
-            attic = Make(9, "IX", "THE LEDGER", "The stairs are open. Climb to the attic.",
+            attic = Make(9, "IX", "THE LEDGER", "The lift is waiting. Ride it up to the attic.",
                 "Marrow's ledger is up there. Every name that never left.");
 
             finaleObjectives = new[]
             {
-                new FinaleObjective { stage = FinaleStage.AtticUnlocked, objective = "The stairs are open. Climb to the attic." },
+                new FinaleObjective { stage = FinaleStage.AtticUnlocked, objective = "The lift is waiting. Ride it up to the attic." },
                 new FinaleObjective { stage = FinaleStage.StaircaseClimb, objective = "Keep climbing." },
                 new FinaleObjective { stage = FinaleStage.AtticEntered, objective = "Find the portrait and the ledger." },
                 new FinaleObjective { stage = FinaleStage.PortraitExamined, objective = "Find the ledger." },

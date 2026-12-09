@@ -24,6 +24,8 @@ namespace EndlessHallway.Finale
         [SerializeField] private float startTriggerZ = 62.18f;
         [SerializeField] private float atticEntryZ = 71.2f;
         [SerializeField] private float atticEntryY = 3.35f;
+        [Tooltip("Legacy stair climb into the attic. Off: the elevator carries the player to the attic and the stairs are scenery.")]
+        [SerializeField] private bool stairClimbEnabled = false;
 
         [Header("Observer Cadence")]
         [SerializeField, Min(0.05f)] private float observerStepIntervalSeconds = 1.35f;
@@ -53,6 +55,7 @@ namespace EndlessHallway.Finale
         public float ObserverProgress01 => TotalSteps > 0 ? Mathf.Clamp01((float)_observerStep / TotalSteps) : 0f;
         public bool IsObserverAtTop => TotalSteps > 0 && _observerStep >= TotalSteps;
         public float ObserverStepIntervalSeconds => observerStepIntervalSeconds;
+        public bool IsStairClimbEnabled => stairClimbEnabled;
 
         private void Awake()
         {
@@ -88,7 +91,7 @@ namespace EndlessHallway.Finale
 
         private void Update()
         {
-            if (!_atticUnlocked)
+            if (!_atticUnlocked || !stairClimbEnabled)
             {
                 return;
             }
@@ -136,12 +139,15 @@ namespace EndlessHallway.Finale
             _observerStep = 0;
             _observerStepTimer = 0f;
 
-            if (atticDoor != null)
+            // With the elevator route the attic door stays shut: the stairs never lead anywhere.
+            if (atticDoor != null && stairClimbEnabled)
             {
                 atticDoor.SetOpen(true);
             }
 
-            Debug.Log("[Finale] Attic access unsealed. The sixteen steps are open.");
+            Debug.Log(stairClimbEnabled
+                ? "[Finale] Attic access unsealed. The sixteen steps are open."
+                : "[Finale] Attic access unsealed. The lift will carry the player up.");
         }
 
         public void LockAttic()
