@@ -148,7 +148,8 @@ namespace EndlessHallway.UI
 
         private static bool IsInGameplay()
         {
-            return !MainMenuController.IsAnyMenuOpen && !CinematicIntroDirector.IsAnyIntroPlaying;
+            return !MainMenuController.IsAnyMenuOpen && !CinematicIntroDirector.IsAnyIntroPlaying
+                && !EndlessHallway.Finale.OutroSequence.IsAnyOutroPlaying;
         }
 
         // ---- event handlers --------------------------------------------------------------------

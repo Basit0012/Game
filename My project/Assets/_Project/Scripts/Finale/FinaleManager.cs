@@ -26,6 +26,7 @@ namespace EndlessHallway.Finale
         [SerializeField] private FinaleStaircase staircase;
         [SerializeField] private AtticDoor atticDoor;
         [SerializeField] private FinaleUI finaleUI;
+        [SerializeField] private OutroSequence outro;
         [SerializeField] private WetPortraitEffect portraitEffect;
         [SerializeField] private FinaleLantern lantern;
         [SerializeField] private EpilogueController epilogue;
@@ -63,6 +64,13 @@ namespace EndlessHallway.Finale
         [SerializeField, Min(0.1f)] private float endingFadeSeconds = 1.3f;
         [SerializeField] private bool loadPersistentStateOnStart = true;
 
+        [Header("Attic Arrival")]
+        [Tooltip("Beat between the lift setting the player down and the attic door starting to move.")]
+        [SerializeField, Min(0f)] private float atticDoorRevealDelaySeconds = 1.4f;
+        [Tooltip("Crossing this Z (through the attic doorway) on the attic floor starts the attic part of the finale.")]
+        [SerializeField] private float atticEntryZ = 70.0f;
+        [SerializeField] private float atticEntryMinY = 3.3f;
+
         private FinaleSaveSystem _saveSystem;
         private FinaleSaveData _saveData;
         private FinaleStage _stage = FinaleStage.Locked;
@@ -75,6 +83,7 @@ namespace EndlessHallway.Finale
         private bool _endingCommitted;
         private bool _epilogueComplete;
         private bool _suppressNewGameReset;
+        private bool _atticDoorRevealStarted;
         private Coroutine _sequenceRoutine;
 
         public event Action<FinaleStage> OnStageChanged;
@@ -92,6 +101,9 @@ namespace EndlessHallway.Finale
         public bool IsEndingChoiceOpen => _stage == FinaleStage.EndingChoice;
         public bool HasCommittedEnding => _endingCommitted;
         public bool HasSeenEpilogue => _epilogueComplete;
+        /// <summary>True once the lift has set the player down below the attic and the door reveal began.</summary>
+        public bool IsAtticDoorRevealStarted => _atticDoorRevealStarted;
+        public float AtticEntryZ => atticEntryZ;
         public Transform PlayerRoot => playerRoot;
         public ObserverFinaleController ObserverFinale => observerFinale;
 
@@ -236,6 +248,7 @@ namespace EndlessHallway.Finale
             _ledgerRead = false;
             _lanternLit = false;
             _approachStarted = false;
+            _atticDoorRevealStarted = false;
             _faceRevealed = false;
             _endingCommitted = false;
             _epilogueComplete = false;
@@ -275,6 +288,7 @@ namespace EndlessHallway.Finale
             _ledgerRead = false;
             _lanternLit = false;
             _approachStarted = false;
+            _atticDoorRevealStarted = false;
             _faceRevealed = false;
             _endingCommitted = false;
             _selectedEnding = FinaleEnding.None;
@@ -336,15 +350,55 @@ namespace EndlessHallway.Finale
         /// Elevator route: the lift has delivered the player to the attic landing. Returns true if
         /// the finale accepted the arrival (attic unlocked and not yet entered).
         /// </summary>
-        public bool ArriveInAtticByElevator()
+        /// <summary>
+        /// The lift sets the player down on the attic stairs, facing the shut door. After a beat the door
+        /// creaks open on its own; walking through it starts the attic part of the finale.
+        /// </summary>
+        public bool ArriveBelowAtticByElevator()
         {
             if (_stage != FinaleStage.AtticUnlocked)
             {
                 return false;
             }
 
-            NotifyPlayerEnteredAttic();
-            return _stage == FinaleStage.AtticEntered;
+            if (!_atticDoorRevealStarted)
+            {
+                _atticDoorRevealStarted = true;
+                StartCoroutine(AtticDoorRevealRoutine());
+            }
+
+            return true;
+        }
+
+        private IEnumerator AtticDoorRevealRoutine()
+        {
+            finaleUI?.ShowNarration("The lift lets you out at the foot of the last flight. The attic door is at the top.", 4.5f);
+            EndlessHallway.UI.StoryHud hud = FindFirstObjectByType<EndlessHallway.UI.StoryHud>();
+            if (hud != null) hud.SetObjective("Climb the last flight. Go through the attic door.");
+            yield return new WaitForSeconds(atticDoorRevealDelaySeconds);
+            if (_stage != FinaleStage.AtticUnlocked)
+            {
+                yield break;
+            }
+
+            atticDoor?.OpenSlowly();
+            cameraHorrorController?.TriggerImpact(0.12f);
+            finaleUI?.ShowNarration("Nobody touches it. The attic door opens anyway.", 4.5f);
+            Debug.Log("[Finale] Attic door creaks open in front of the player.");
+        }
+
+        private void Update()
+        {
+            if (_stage != FinaleStage.AtticUnlocked || !_atticDoorRevealStarted || playerRoot == null)
+            {
+                return;
+            }
+
+            Vector3 p = playerRoot.position;
+            if (p.z >= atticEntryZ && p.y >= atticEntryMinY)
+            {
+                NotifyPlayerEnteredAttic();
+            }
         }
 
         public void NotifyPlayerEnteredAttic()
@@ -676,9 +730,25 @@ namespace EndlessHallway.Finale
             playerController?.SetMovementLocked(false);
             playerInteraction?.SetInteractionEnabled(true);
             SetStage(FinaleStage.Complete);
+            Debug.Log("[Finale] Epilogue complete. The hotel returns to Loop 1.");
+
+            if (outro == null) outro = FindFirstObjectByType<OutroSequence>(FindObjectsInactive.Include);
+            if (outro != null && outro.isActiveAndEnabled)
+            {
+                // The outro plays over black; the hotel is already back at Loop 1 behind it.
+                playerController?.SetMovementLocked(true);
+                playerInteraction?.SetInteractionEnabled(false);
+                outro.Play(_selectedEnding, AnnounceLoopOne);
+                return;
+            }
+
+            AnnounceLoopOne();
+        }
+
+        private void AnnounceLoopOne()
+        {
             finaleUI?.ShowCenterLine("LOOP 1", 4.0f);
             finaleUI?.ShowNarration("Marrow Point Hotel. Lobby. Loop 1.", 4.5f);
-            Debug.Log("[Finale] Epilogue complete. The hotel returns to Loop 1.");
         }
 
         private void SealAtticForNewLoop()

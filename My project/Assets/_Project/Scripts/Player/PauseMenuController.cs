@@ -83,6 +83,8 @@ namespace EndlessHallway.Player
         private void Update()
         {
             if (CinematicIntroDirector.IsAnyIntroPlaying
+                || EndlessHallway.Finale.OutroSequence.IsAnyOutroPlaying
+                || Time.unscaledTime < EndlessHallway.Finale.OutroSequence.SuppressPauseUntilRealtime
                 || MainMenuController.IsAnyMenuOpen
                 || Time.unscaledTime < CinematicIntroDirector.SuppressPauseUntilRealtime
                 || SettingsMenuView.IsAnyOpen

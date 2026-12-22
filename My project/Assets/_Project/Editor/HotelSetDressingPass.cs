@@ -50,6 +50,7 @@ namespace EndlessHallway.EditorTools
             Room214();
             Room216();
             Attic();
+            EpilogueHallway();
             Materials();
             return _log.ToString();
         }
@@ -171,6 +172,17 @@ namespace EndlessHallway.EditorTools
             Fit(crate, LongSideYaw(crate, alongZ: true), Min(-2.23f), Ctr(56.2f), Min(0f),
                 P(Corridor, "__CorridorUpgrade_Alcove5_Lantern", -1.9f, 56.2f));
 
+            // The round pedestal table only fits the vase and rose: the candelabra hung half off its edge in mid-air.
+            // Stand it on the suitcase beside the table instead.
+            GameObject alcoveCase = P(Corridor, "__CorridorUpgrade_Alcove3_Suitcase", -1.9f, 33.1f);
+            GameObject alcoveCandle = P(Corridor, "__CorridorUpgrade_Alcove3_Candle", -1.86f, 33.8f);
+            if (alcoveCase != null && alcoveCandle != null)
+            {
+                Bounds sc = WB(alcoveCase);
+                Fit(alcoveCandle, 0f, Ctr(sc.center.x), Ctr(sc.center.z - sc.extents.z * 0.35f), Min(sc.max.y));
+                SettleOnSurface(alcoveCandle, alcoveCase);
+            }
+
             // The wheelchair was parked inside the alcove chair; leave it abandoned mid-hall instead.
             Fit(P(Props, "wheelchair_01_2k", -1.0f, 36.5f), null, Ctr(-0.55f), Ctr(37.4f), Min(0f));
         }
@@ -200,13 +212,16 @@ namespace EndlessHallway.EditorTools
                 Fit(P(R, "__R210Upgrade_Radio", 6.9f, 19.6f), 180f, Max(c.max.x - 0.03f), Ctr(c.center.z), Min(c.max.y));
             }
 
-            // Old TV squared into the corner by the bed foot, with the floating candle set on top of it.
+            // Old TV squared into the corner by the bed foot, screen turned to face into the room (at 180 it showed
+            // its vented back to the player), with the candle stood on its real top rather than its bounding box.
             GameObject tv = P(R, "__R210Upgrade_TV", 7.5f, 14.5f);
-            Fit(tv, 180f, Ctr(7.55f), Min(14.03f), Min(0f));
+            Fit(tv, 0f, Ctr(7.55f), Min(14.03f), Min(0f));
             if (tv != null)
             {
                 Bounds t = WB(tv);
-                Fit(P(R, "__R210Upgrade_Candle", 5.0f, 19.55f), null, Ctr(t.center.x), Ctr(t.center.z), Min(t.max.y));
+                GameObject tvCandle = P(R, "__R210Upgrade_Candle", 5.0f, 19.55f);
+                Fit(tvCandle, null, Ctr(t.center.x), Ctr(t.center.z), Min(t.max.y));
+                SettleOnSurface(tvCandle, tv);
             }
 
             // The first-aid case was 1.5 m wide and buried in the dresser: scale to a real case and set it by the bed.
@@ -299,8 +314,11 @@ namespace EndlessHallway.EditorTools
             float deskFront = desk != null ? WB(desk).max.x : -7.34f;
             Fit(P(R, "painted_wooden_chair_02_2k", -6.4f, 54.5f), null, Ctr(deskFront + 0.30f), Keep, Min(0f));
 
-            Fit(P(R, "drawer_cabinet_2k", -7.95f, 52.8f), null, Min(-8.27f), Keep, Min(0f),
-                P(R, "__R216Upgrade_Doll", -7.9f, 52.8f));
+            GameObject shelf = P(R, "drawer_cabinet_2k", -7.95f, 52.8f);
+            GameObject doll = P(R, "__R216Upgrade_Doll", -7.9f, 52.8f);
+            Fit(shelf, null, Min(-8.27f), Keep, Min(0f), doll);
+            // The shelf's corner posts rise above its top board, so bounds put the doll 13 cm in the air.
+            SettleOnSurface(doll, shelf);
             Fit(P(R, "__R216Upgrade_Cabinet", -7.65f, 50.45f), null, Min(-8.27f), Min(50.03f), Min(0f));
 
             // Crate was pushed into the white cabinet; move it along the south wall with the gas mask on top.
@@ -555,6 +573,60 @@ namespace EndlessHallway.EditorTools
             Fit(item, null, Ctr(b.center.x + dx), Ctr(b.center.z + dz), Min(s.max.y));
         }
 
+        /// <summary>
+        /// Drops an item straight down onto the real top surface of its support. Bounds-based placement puts an
+        /// item on the support's bounding box, which floats it above anything whose bounds are taller than its top
+        /// surface (shelf posts above the top board, a CRT's raised back housing). Raycasts against temporary mesh
+        /// colliders on the support's own meshes find the board the item should rest on.
+        /// </summary>
+        private static void SettleOnSurface(GameObject item, GameObject support)
+        {
+            if (item == null || support == null) return;
+            var temp = new List<MeshCollider>();
+            try
+            {
+                foreach (MeshFilter mf in support.GetComponentsInChildren<MeshFilter>())
+                {
+                    if (mf.sharedMesh == null) continue;
+                    MeshCollider mc = mf.gameObject.AddComponent<MeshCollider>();
+                    mc.sharedMesh = mf.sharedMesh;
+                    temp.Add(mc);
+                }
+                Physics.SyncTransforms();
+
+                Bounds b = WB(item);
+                var heights = new List<float>();
+                for (int ix = -1; ix <= 1; ix++)
+                {
+                    for (int iz = -1; iz <= 1; iz++)
+                    {
+                        Vector3 origin = new Vector3(b.center.x + ix * b.extents.x * 0.35f, b.min.y + 0.3f, b.center.z + iz * b.extents.z * 0.35f);
+                        float best = float.NegativeInfinity;
+                        foreach (MeshCollider mc in temp)
+                        {
+                            if (mc.Raycast(new Ray(origin, Vector3.down), out RaycastHit hit, 3f) && hit.point.y > best) best = hit.point.y;
+                        }
+                        if (!float.IsNegativeInfinity(best)) heights.Add(best);
+                    }
+                }
+                if (heights.Count == 0) return;
+
+                // Median, so one sample landing on a post or a rail does not lift the whole item.
+                heights.Sort();
+                float surface = heights[heights.Count / 2];
+                float drop = b.min.y - surface;
+                if (Mathf.Abs(drop) < 0.002f) return;
+                Undo.RecordObject(item.transform, "Hotel Set Dressing");
+                item.transform.position += Vector3.down * drop;
+                _log?.AppendLine($"{item.name}: settled {drop:F3} m onto {support.name}");
+            }
+            finally
+            {
+                foreach (MeshCollider mc in temp) if (mc != null) Object.DestroyImmediate(mc);
+                Physics.SyncTransforms();
+            }
+        }
+
         private static void ScaleToFootprint(GameObject go, float maxHorizontal)
         {
             if (go == null) return;
@@ -691,6 +763,42 @@ namespace EndlessHallway.EditorTools
             string parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
             EnsureFolder(parent);
             AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+
+        // ------------------------------------------------------------------ Epilogue
+
+        /// <summary>
+        /// The apartment hallway was built with an end wall only at the far end: turning round at the spawn showed
+        /// the sky through the open start. Close it with the same wall and a stairwell door, mirrored from the far end.
+        /// </summary>
+        private static void EpilogueHallway()
+        {
+            GameObject root = EditorSceneManager.GetActiveScene().GetRootGameObjects()
+                .FirstOrDefault(g => g.name == "Epilogue_ApartmentHallway");
+            if (root == null) return;
+
+            Transform endWall = root.transform.Find("EpilogueWall_End");
+            if (endWall != null && root.transform.Find("EpilogueWall_Start") == null)
+            {
+                GameObject start = Object.Instantiate(endWall.gameObject, root.transform);
+                start.name = "EpilogueWall_Start";
+                start.transform.localPosition = new Vector3(endWall.localPosition.x, endWall.localPosition.y, -1f);
+                start.transform.localRotation = endWall.localRotation;
+                Undo.RegisterCreatedObjectUndo(start, "Hotel Set Dressing");
+                _log?.AppendLine("Epilogue: closed the open start of the hallway with a wall.");
+            }
+
+            Transform endDoor = root.transform.Find("__EpUpgrade_Pivot_EpilogueEndDoor");
+            if (endDoor != null && root.transform.Find("__EpUpgrade_Pivot_EpilogueStairDoor") == null)
+            {
+                // Mirror of the end door about the hallway's middle (z 7): the stair door the player came up through.
+                GameObject stairDoor = Object.Instantiate(endDoor.gameObject, root.transform);
+                stairDoor.name = "__EpUpgrade_Pivot_EpilogueStairDoor";
+                stairDoor.transform.localPosition = new Vector3(endDoor.localPosition.x, endDoor.localPosition.y, 14f - endDoor.localPosition.z);
+                stairDoor.transform.localRotation = Quaternion.Euler(0f, 180f, 0f) * endDoor.localRotation;
+                Undo.RegisterCreatedObjectUndo(stairDoor, "Hotel Set Dressing");
+                _log?.AppendLine("Epilogue: added the stairwell door at the start of the hallway.");
+            }
         }
 
         private static void Hide(GameObject go)

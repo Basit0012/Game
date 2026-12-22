@@ -413,6 +413,10 @@ namespace EndlessHallway.Editor
             SetField(managerSo, "staircase", staircase);
             SetField(managerSo, "atticDoor", atticDoor);
             SetField(managerSo, "finaleUI", finaleUI);
+            OutroSequence outro = GetOrAdd<OutroSequence>(finaleManager.gameObject);
+            outro.Configure(AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/HorrorAssets/Audio/Music/Music_HauntedSlowOrchestra_01.wav"));
+            EditorUtility.SetDirty(outro);
+            SetField(managerSo, "outro", outro);
             SetField(managerSo, "portraitEffect", portraitEffect);
             SetField(managerSo, "lantern", finaleLantern);
             SetField(managerSo, "epilogue", epilogue);
@@ -444,6 +448,8 @@ namespace EndlessHallway.Editor
             SetField(managerSo, "endingFadeSeconds", 1.3f);
             SetField(managerSo, "loadPersistentStateOnStart", true);
             managerSo.ApplyModifiedPropertiesWithoutUndo();
+            // Lantern_01 imports with an empty body; swap it for the wooden lantern and hold it in the left hand.
+            EndlessHallway.EditorTools.LanternRepairEditor.Apply();
 
             GameObject epilogueRoot = FindSceneObject("Epilogue_ApartmentHallway");
             if (epilogueRoot == null)
@@ -534,6 +540,9 @@ namespace EndlessHallway.Editor
                 CreateBox(root, "EpilogueWall_East", new Vector3(2.2f, 1.55f, 7f),
                     new Vector3(0.2f, 3.2f, 16f), Vector3.zero, wallpaper, true, false);
                 CreateBox(root, "EpilogueWall_End", new Vector3(0f, 1.55f, 15f),
+                    new Vector3(4.4f, 3.2f, 0.2f), Vector3.zero, wallpaper, true, false);
+                // The player arrives at this end; without it the hallway opened onto the sky.
+                CreateBox(root, "EpilogueWall_Start", new Vector3(0f, 1.55f, -1f),
                     new Vector3(4.4f, 3.2f, 0.2f), Vector3.zero, wallpaper, true, false);
 
                 CreateBox(root, "EpilogueDoor_4A_Frame", new Vector3(2.1f, 1.15f, 3f),

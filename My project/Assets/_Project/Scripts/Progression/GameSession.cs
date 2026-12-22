@@ -152,7 +152,8 @@ namespace EndlessHallway.Progression
 
         private static bool IsInGameplay()
         {
-            return !MainMenuController.IsAnyMenuOpen && !CinematicIntroDirector.IsAnyIntroPlaying;
+            return !MainMenuController.IsAnyMenuOpen && !CinematicIntroDirector.IsAnyIntroPlaying
+                && !EndlessHallway.Finale.OutroSequence.IsAnyOutroPlaying;
         }
 
         private void HandleLoopStarted(int loop, AnomalyId anomaly)

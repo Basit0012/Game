@@ -42,7 +42,8 @@ namespace EndlessHallway.Interaction
         [SerializeField, Range(0.3f, 0.98f)] private float decisionAtProgress = 0.85f;
 
         [Header("Attic destination")]
-        [SerializeField] private Vector3 atticArrivalPosition = new Vector3(0f, 3.65f, 71.6f);
+        [Tooltip("On the attic stairs, below the shut attic door, so the player watches it open.")]
+        [SerializeField] private Vector3 atticArrivalPosition = new Vector3(0f, 1.9f, 65.35f);
         [SerializeField] private Vector3 atticArrivalEuler = new Vector3(0f, 0f, 0f);
         [SerializeField, Min(0.05f)] private float atticFadeSeconds = 0.45f;
 
@@ -221,7 +222,7 @@ namespace EndlessHallway.Interaction
             if (cc != null) cc.enabled = true;
             Physics.SyncTransforms();
 
-            bool accepted = finaleManager.ArriveInAtticByElevator();
+            bool accepted = finaleManager.ArriveBelowAtticByElevator();
             finaleUI?.FadeFromBlack(1.1f);
             return accepted;
         }

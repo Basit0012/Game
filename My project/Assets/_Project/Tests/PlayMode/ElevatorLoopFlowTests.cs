@@ -230,10 +230,18 @@ namespace EndlessHallway.Tests.PlayMode
 
             yield return WalkTo(new Vector3(-3f, 0.05f, -1f));
             yield return Ride();
-            yield return WaitFor(() => _finale.CurrentStage == FinaleStage.AtticEntered, 3f, "Finale registers the attic arrival.");
-            Assert.AreEqual(ElevatorTransitOutcome.DeliveredToAttic, _transit.LastOutcome);
-            Assert.Less(Vector3.Distance(_player.transform.position, _transit.AtticArrivalPosition), 0.6f, "Arrives at the attic landing.");
-            yield return null;
+            yield return WaitFor(() => _transit.LastOutcome == ElevatorTransitOutcome.DeliveredToAttic, 3f, "The lift delivers to the attic stairs.");
+            Assert.Less(Vector3.Distance(_player.transform.position, _transit.AtticArrivalPosition), 0.6f, "Arrives on the attic stairs.");
+            Assert.AreEqual(FinaleStage.AtticUnlocked, _finale.CurrentStage, "The attic part starts only once the player walks through the door.");
+            Assert.IsTrue(_finale.IsAtticDoorRevealStarted);
+
+            // The door creaks open in front of the player instead of the player appearing inside.
+            Assert.IsNotNull(door);
+            yield return WaitFor(() => door.IsOpen && !door.IsRevealing, 8f, "The attic door finishes its opening animation.");
+            Assert.Greater(Mathf.Abs(door.CurrentAngle), door.OpenAngle - 2f, "The door swung fully open.");
+
+            yield return WalkTo(new Vector3(0f, 3.7f, 71f));
+            yield return WaitFor(() => _finale.CurrentStage == FinaleStage.AtticEntered, 3f, "Walking through the door enters the attic.");
             Assert.Greater(_player.transform.position.y, 3.3f, "Standing on the attic floor.");
         }
 

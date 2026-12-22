@@ -147,6 +147,8 @@ namespace EndlessHallway.Editor
                     ModelImporterClipAnimation clipAnim = defaults[0];
                     clipAnim.name = spec.clipName;
                     clipAnim.loopTime = spec.loopTime;
+                    // Blend the last frame into the first so looping clips do not pop at the seam.
+                    clipAnim.loopPose = spec.loopTime;
                     clipAnim.lockRootRotation = spec.bakeRotY;
                     clipAnim.lockRootHeightY = true;
                     clipAnim.lockRootPositionXZ = true;
@@ -239,11 +241,16 @@ namespace EndlessHallway.Editor
             sm.defaultState = idleState;
 
             AnimatorState slowTurnState = sm.AddState("SlowTurn");
-            slowTurnState.motion = clips.GetValueOrDefault("Observer_SlowTurn");
-            slowTurnState.speed = 0.50f;
+            // Kept for parameter compatibility only; nothing transitions into it (the 180-degree walking turn
+            // spun the body round and snapped it back).
+            slowTurnState.motion = clips.GetValueOrDefault("Observer_Idle");
+            slowTurnState.speed = 0.75f;
 
             AnimatorState headTiltState = sm.AddState("HeadTilt");
-            headTiltState.motion = headTiltClip;
+            // The head-only clip drove every other muscle to its neutral value, snapping the body into a stiff
+            // default pose. The tilt is now applied procedurally on top of the idle body instead.
+            headTiltState.motion = clips.GetValueOrDefault("Observer_Idle");
+            headTiltState.speed = 0.75f;
             headTiltState.speed = 1.0f;
 
             AnimatorState stalkState = sm.AddState("Stalk");
@@ -266,12 +273,12 @@ namespace EndlessHallway.Editor
             var idleToStalk = idleState.AddTransition(stalkState);
             idleToStalk.AddCondition(AnimatorConditionMode.If, 0f, "Stalk");
             idleToStalk.hasExitTime = false;
-            idleToStalk.duration = 0.2f;
+            idleToStalk.duration = 0.3f;
 
             var stalkToIdle = stalkState.AddTransition(idleState);
             stalkToIdle.AddCondition(AnimatorConditionMode.IfNot, 0f, "Stalk");
             stalkToIdle.hasExitTime = false;
-            stalkToIdle.duration = 0.12f;
+            stalkToIdle.duration = 0.3f;
 
             // Idle <-> HeadTilt
             var idleToHeadTilt = idleState.AddTransition(headTiltState);
@@ -290,12 +297,7 @@ namespace EndlessHallway.Editor
             headTiltToStalk.hasExitTime = false;
             headTiltToStalk.duration = 0.2f;
 
-            // AnyState -> SlowTurn -> Idle
-            var anyToSlowTurn = sm.AddAnyStateTransition(slowTurnState);
-            anyToSlowTurn.AddCondition(AnimatorConditionMode.If, 0f, "SlowTurn");
-            anyToSlowTurn.hasExitTime = false;
-            anyToSlowTurn.duration = 0.2f;
-
+            // SlowTurn -> Idle (no AnyState entry any more)
             var slowTurnToIdle = slowTurnState.AddTransition(idleState);
             slowTurnToIdle.hasExitTime = true;
             slowTurnToIdle.exitTime = 0.9f;

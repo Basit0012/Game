@@ -540,8 +540,9 @@ namespace EndlessHallway.Observer
             if (_slowTurnTimer <= 0f)
             {
                 _slowTurnTimer = config.WatchingSlowTurnIntervalSeconds;
+                // The head tilt is procedural (ApplyProceduralHeadPosture) over the idle body; the old 180-degree
+                // walking-turn clip spun the whole body round and snapped it back, which read as a glitch.
                 _headTiltTimer = config.WatchingSlowTurnDurationSeconds;
-                TriggerAnimatorTrigger(AnimSlowTurn);
                 SetAnimatorBool(AnimHeadTilt, true);
             }
 
@@ -599,15 +600,12 @@ namespace EndlessHallway.Observer
                 return;
             }
 
-            if (_isVisibleToPlayer)
+            if (_isVisibleToPlayer || playerTransform == null)
             {
+                // Frozen while watched: stand still in the idle pose instead of walking on the spot.
                 StopMotionImmediate();
-                return;
-            }
-
-            if (playerTransform == null)
-            {
-                StopMotionImmediate();
+                SetAnimatorBool(AnimStalk, false);
+                SetAnimatorBool(AnimIdle, true);
                 return;
             }
 
