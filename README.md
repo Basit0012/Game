@@ -17,8 +17,10 @@ You're also being followed. The Observer vanishes when you look straight at it.
 
 | | |
 |---|---|
-| ![Hotel lobby](docs/screenshots/lobby.png) | ![Elevator and noticeboard](docs/screenshots/elevator.png) |
-| ![The Observer in the corridor](docs/screenshots/observer.png) | ![Main menu](docs/screenshots/main-menu.png) |
+| ![First-person view of the lobby with the flashlight](docs/screenshots/lobby.png) | ![Elevator and noticeboard](docs/screenshots/elevator.png) |
+| ![The Observer in the corridor](docs/screenshots/observer.png) | ![The attic, with the lantern and the ledger](docs/screenshots/attic.png) |
+
+![Main menu](docs/screenshots/main-menu.png)
 
 ## Controls
 
@@ -64,7 +66,7 @@ There is no downloadable build yet, so you need the Unity Editor.
 
 ## Tests
 
-The project has 147 automated PlayMode tests covering the loops, Observer, scares, saving, elevator, menus, intro and endings. The last recorded full run, on 9 December 2026, passed 147 of 147.
+The project has 147 automated PlayMode tests covering the loops, Observer, scares, saving, elevator, menus, intro and endings. The last full run, on 22 December 2026, passed 147 of 147.
 
 To run them, open **Window > General > Test Runner**, choose **PlayMode** and select **Run All**.
 
