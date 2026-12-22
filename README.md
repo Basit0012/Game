@@ -94,3 +94,12 @@ The game uses third-party models, textures, animations and sounds:
 - Sound effects from Mixkit, and character animations from Adobe Mixamo
 
 Some sources are still being confirmed. The full record is in [AssetSources.md](My%20project/Assets/HorrorAssets/Documentation/AssetSources.md). Third-party assets stay under their own licences.
+
+## More games by me
+
+- [Magma Ridge](https://github.com/Basit0012/Magma-Ridge-Off-Road-Simulator): off-road driving with four-wheel-drive physics
+- [Relic Dash](https://github.com/Basit0012/Game-Navmesh): collect relics while avoiding a NavMesh enemy
+
+## Contact
+
+I am open to Unity internships and junior roles, remote or on-site: [LinkedIn](https://www.linkedin.com/in/md-abdul-basit18/) · [Email](mailto:basitworks144@gmail.com)
