@@ -1,12 +1,16 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using EndlessHallway.Anomalies;
 using EndlessHallway.Audio;
+using EndlessHallway.Horror;
 using EndlessHallway.Interaction;
 using EndlessHallway.Lighting;
 using EndlessHallway.Observer;
 using EndlessHallway.Player;
+using EndlessHallway.Settings;
 using UnityEngine;
+using UnityEngine.Audio;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
@@ -14,118 +18,102 @@ using UnityEngine.UI;
 namespace EndlessHallway.Cinematics
 {
     /// <summary>
-    /// Extended standalone opening cinematic director for The Endless Hallway.
-    /// Drives the hybrid Blender exterior -> Hotel_MarrowPoint lobby, Soviet elevator,
-    /// investigation evidence, backlit corridor Observer silhouette, and title reveal,
-    /// while cleanly handing off to playable Loop 1 on completion or Escape skip.
+    /// The directed opening cinematic of The Endless Hallway. Plays on New Game.
+    ///
+    /// It flies the player's own camera (no second camera or listener) through the shots in
+    /// <see cref="OpeningCinematicProfile"/>: Marrow Point in the rain, the lobby's pins, clocks and
+    /// telephone, the corridor, a glimpse of the Observer, the title. The narrator's lines play on
+    /// the Voice mixer group and duck everything else. The last shot ends exactly on the player's
+    /// camera at the lobby start, so control hands back to the FirstPersonController with no cut,
+    /// teleport or loading screen. Escape skips.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CinematicIntroDirector : MonoBehaviour
     {
-        [Serializable]
-        public sealed class Shot
-        {
-            [Tooltip("Optional starting pose when cutting from another space so cameras never pass through walls.")]
-            public Transform startAnchor;
-            [Tooltip("Target camera transform for the end of this shot.")]
-            public Transform anchor;
-            [Min(0.1f)] public float seconds = 8f;
-            [Range(20f, 90f)] public float startFieldOfView = 52f;
-            [Range(20f, 90f)] public float fieldOfView = 46f;
-            [Tooltip("Dip smoothly through black on entry when jumping to a new room/exterior.")]
-            public bool cutFadeOnEntry;
-            [Tooltip("Flicker these existing corridor lights during this shot. Original intensities are restored afterward.")]
-            public Light[] flickerLights;
-            [Tooltip("Keep exterior staging active during this shot.")]
-            public bool usesExteriorStage;
-            [Tooltip("Optional fog density override for this shot (-1 leaves baseline untouched).")]
-            public float fogDensityOverride = -1f;
-        }
-
-        [Serializable]
-        public sealed class TimedCue
-        {
-            [Min(0f)] public float atSeconds;
-            public AudioClip clip;
-            [Range(0f, 1f)] public float volume = 0.45f;
-            [Range(0.5f, 1.5f)] public float pitch = 1f;
-            [Tooltip("Optional world anchor to play the cue positionally via AudioManager.")]
-            public Transform worldAnchor;
-        }
-
-        [Serializable]
-        public sealed class WhisperLine
-        {
-            [Min(0f)] public float atSeconds;
-            [Min(0.5f)] public float durationSeconds = 4f;
-            public string text;
-        }
-
         [Header("Sequence")]
         [SerializeField] private bool playOnStart = false;
         [SerializeField] private bool allowEscapeToSkip = true;
-        [SerializeField, Min(0f)] private float openingBlackSeconds = 1.6f;
-        [SerializeField, Min(0f)] private float titleAtSeconds = 44.0f;
-        [SerializeField, Min(0.1f)] private float titleHoldSeconds = 4.4f;
-        [SerializeField, Min(0f)] private float closingFadeSeconds = 1.2f;
-        [SerializeField, Min(0.05f)] private float shotCutFadeSeconds = 0.45f;
-        [SerializeField] private string title = "THE ENDLESS HALLWAY";
-        [SerializeField] private Shot[] shots = Array.Empty<Shot>();
+
+        [Header("Cinematic")]
+        [Tooltip("Leave empty to load Resources/Story/OpeningCinematic.")]
+        [SerializeField] private OpeningCinematicProfile profile;
 
         [Header("Scene & System References")]
-        [SerializeField] private Camera cinematicCamera;
         [SerializeField] private Behaviour[] gameplayBehavioursToDisable;
         [SerializeField] private FirstPersonController playerController;
         [SerializeField] private PlayerInteraction playerInteraction;
         [SerializeField] private CameraHorrorController cameraHorrorController;
         [SerializeField] private LoopManager loopManager;
-        [SerializeField] private AudioManager audioManager;
-        [SerializeField] private ObserverAI observerAI;
+        [Tooltip("Exterior building used as the Main Menu backdrop and the opening shots.")]
         [SerializeField] private GameObject exteriorStageRoot;
+        [Tooltip("Daniel's photo, the notebook and case sheet on the reception desk.")]
         [SerializeField] private GameObject evidencePropsRoot;
-        [SerializeField] private Vector3 observerCorridorPosition = new Vector3(0f, 0.05f, 36.5f);
-        [SerializeField, Min(0f)] private float observerVisibleAtSeconds = 35.5f;
+        [SerializeField] private bool showEvidencePropsDuringGameplay = true;
 
-        [Header("Audio & Narration")]
-        [SerializeField] private AudioSource cinematicAudioSource;
-        [SerializeField] private AudioClip ambientBedClip;
-        [SerializeField, Range(0f, 1f)] private float ambientBedVolume = 0.40f;
-        [SerializeField] private TimedCue[] audioCues = Array.Empty<TimedCue>();
-        [SerializeField] private AudioClip narration;
-        [SerializeField, Min(0f)] private float narrationAtSeconds = 26.0f;
-        [SerializeField, Range(0f, 1f)] private float narrationVolume = 0.72f;
-        [SerializeField] private WhisperLine[] whisperLines = Array.Empty<WhisperLine>();
+        [Header("Events")]
         [SerializeField] private UnityEvent onFinished;
 
-        private Image _blackOverlay;
-        private Text _titleText;
-        private Text _whisperText;
+        private const string RainLayer = "Rain";
+
+        private sealed class Layer
+        {
+            public AudioSource Source;
+            public AudioLowPassFilter LowPass;
+            public float Volume;
+            public float Target;
+            public float Rate;
+        }
+
+        private readonly Dictionary<string, Layer> _layers = new Dictionary<string, Layer>();
+        private readonly List<LightFlickerController> _flickered = new List<LightFlickerController>();
+
+        private Camera _camera;
+        private Transform _cameraTransform;
+        private Transform _savedParent;
+        private Vector3 _savedLocalPosition;
+        private Quaternion _savedLocalRotation;
+        private float _savedFov;
+        private float _savedFogDensity;
+        private bool _cameraCaptured;
+
         private Canvas _canvas;
+        private Image _fade;
+        private RectTransform _barTop;
+        private RectTransform _barBottom;
+        private Text _titleText;
+        private Text _hintText;
+
+        private AudioSource _voiceSource;
+        private AudioSource _sfxSource;
+        private AudioMixerGroup _voiceGroup;
+        private AudioMixerGroup _ambienceGroup;
+        private AudioMixerGroup _horrorGroup;
+        private float _duck = 1f;
+
+        private ParticleSystem _rain;
+        private Light _exteriorKeyLight;
+        private float _exteriorKeyBaseIntensity;
+        private ObserverAI _observer;
+        private bool _observerScripted;
+        private LightingController _lighting;
+        private AudioManager _audioManager;
 
         private bool _playing;
-        private bool _finished;
+        private bool _finished = true;
         private bool _hasPlayedInSession;
         private float _elapsed;
-
-        private Transform _cameraParent;
-        private Vector3 _cameraStartLocalPosition;
-        private Quaternion _cameraStartLocalRotation;
-        private float _cameraStartFov;
-        private float _baselineFogDensity;
-        private bool _baselineFogCaptured;
-
+        private int _shotIndex = -1;
+        private float _shotStart;
+        private bool[] _cueFired;
+        private float _titleStart = -1f;
+        private float _titleHold;
         private bool[] _behaviourWasEnabled;
-        private float[][] _lightBaseIntensity;
-        private bool _narrationStarted;
-        private bool _observerStaged;
-        private int _nextCue;
-        private int _nextWhisper;
-        private float _whisperTimer;
-        private int _lastShotIndex = -1;
-        private Coroutine _fadeRoutine;
-
         private GameObject _crosshairObject;
-        private bool _crosshairWasActive = true;
+        private Coroutine _lightningRoutine;
+        private Coroutine _tailRoutine;
+        private readonly List<AudioClip> _voiceLinesPlayed = new List<AudioClip>();
+        private readonly List<Renderer> _hiddenBody = new List<Renderer>();
+        private readonly List<UnityEngine.Rendering.ShadowCastingMode> _hiddenBodyModes = new List<UnityEngine.Rendering.ShadowCastingMode>();
 
         public static bool IsAnyIntroPlaying { get; private set; }
         public static float SuppressPauseUntilRealtime { get; private set; }
@@ -133,18 +121,44 @@ namespace EndlessHallway.Cinematics
         public bool IsPlaying => _playing;
         public bool HasPlayedInSession => _hasPlayedInSession;
         public float ElapsedSeconds => _elapsed;
-        public Shot[] Shots => shots;
-        public TimedCue[] AudioCues => audioCues;
+        public float TotalSeconds => profile != null ? profile.TotalSeconds : 0f;
+        public int CurrentShotIndex => _shotIndex;
+        public string CurrentShotName => profile != null && _shotIndex >= 0 && _shotIndex < profile.shots.Length ? profile.shots[_shotIndex].name : string.Empty;
+        public OpeningCinematicProfile Profile => profile;
         public GameObject ExteriorStageRoot => exteriorStageRoot;
         public GameObject EvidencePropsRoot => evidencePropsRoot;
+        public AudioSource VoiceSource => _voiceSource;
+        public IReadOnlyList<AudioClip> VoiceLinesPlayed => _voiceLinesPlayed;
+        public Canvas OverlayCanvas => _canvas;
+        public bool IsTitleVisible => _titleText != null && _titleText.enabled && _titleText.color.a > 0.01f;
+
+        /// <summary>Intro clock speed. 1 in the game; tests raise it to run the whole sequence quickly.</summary>
+        public float PlaybackRate { get; set; } = 1f;
+
+        /// <summary>The player's camera pose at the lobby start, where the last shot lands.</summary>
+        public Pose HandoffPose
+        {
+            get
+            {
+                ResolveCamera();
+                if (_cameraTransform == null) return new Pose(Vector3.zero, Quaternion.identity);
+                Transform parent = _cameraCaptured ? _savedParent : _cameraTransform.parent;
+                Vector3 lp = _cameraCaptured ? _savedLocalPosition : Vector3.zero;
+                Quaternion lr = _cameraCaptured ? _savedLocalRotation : Quaternion.identity;
+                return parent != null
+                    ? new Pose(parent.TransformPoint(lp), parent.rotation * lr)
+                    : new Pose(lp, lr);
+            }
+        }
 
         public event Action<bool> OnIntroCompleted;
 
         private void Awake()
         {
             BindSceneReferences();
+            LoadProfileIfMissing();
             SetExteriorStageActive(false);
-            SetEvidencePropsActive(false);
+            SetEvidencePropsActive(showEvidencePropsDuringGameplay);
         }
 
         private void Start()
@@ -154,6 +168,83 @@ namespace EndlessHallway.Cinematics
                 Play();
             }
         }
+
+        // ---------- Public control ----------
+
+        public void Play()
+        {
+            BindSceneReferences();
+            LoadProfileIfMissing();
+
+            if (_playing)
+            {
+                return;
+            }
+
+            if (_tailRoutine != null)
+            {
+                StopCoroutine(_tailRoutine);
+                _tailRoutine = null;
+            }
+
+            ResolveCamera();
+            if (profile == null || profile.shots == null || profile.shots.Length == 0 || _cameraTransform == null)
+            {
+                Debug.LogWarning("[Intro] No opening cinematic (Resources/" + OpeningCinematicProfile.ResourcePath + ") or no camera. Starting Loop 1 directly.", this);
+                _finished = false;
+                _playing = true;
+                IsAnyIntroPlaying = true;
+                Finish(true);
+                return;
+            }
+
+            _finished = false;
+            _playing = true;
+            _hasPlayedInSession = true;
+            IsAnyIntroPlaying = true;
+            _elapsed = 0f;
+            _shotIndex = -1;
+            _titleStart = -1f;
+            _duck = 1f;
+            _voiceLinesPlayed.Clear();
+            Time.timeScale = 1f;
+
+            LockGameplay();
+            PlacePlayerAtLobbyStart();
+            HidePlayerBody();
+            CaptureCameraHome();
+            _savedFogDensity = RenderSettings.fogDensity;
+
+            EnsureOverlay();
+            EnsureAudio();
+            EnsureRain();
+
+            SetEvidencePropsActive(showEvidencePropsDuringGameplay);
+            SetCrosshairVisible(false);
+            SetFade(1f);
+            SetLetterbox(0f);
+            _titleText.enabled = false;
+            _hintText.enabled = allowEscapeToSkip;
+            _hintText.color = new Color(0.62f, 0.60f, 0.56f, 0.55f);
+
+            // The first frame is already the first shot, so nothing ever renders the lobby early.
+            EnterShot(0);
+            ApplyCamera(0, 0f);
+            Debug.Log("[Intro] Opening cinematic started (" + profile.shots.Length + " shots, " + TotalSeconds.ToString("F1") + " s).");
+        }
+
+        public void Skip()
+        {
+            if (!_playing)
+            {
+                return;
+            }
+
+            SuppressPauseUntilRealtime = Time.unscaledTime + 0.25f;
+            Finish(true);
+        }
+
+        // ---------- Timeline ----------
 
         private void Update()
         {
@@ -168,70 +259,601 @@ namespace EndlessHallway.Cinematics
                 return;
             }
 
-            _elapsed += Time.unscaledDeltaTime;
-            PlayDueAudio();
-            UpdateWhispers();
+            float dt = Time.unscaledDeltaTime * Mathf.Max(0.01f, PlaybackRate);
+            _elapsed += dt;
 
-            if (!_narrationStarted && narration != null && _elapsed >= narrationAtSeconds)
+            float cursor = profile.openingBlackSeconds;
+            int index = 0;
+            float local = _elapsed - cursor;
+            if (_elapsed >= cursor)
             {
-                _narrationStarted = true;
-                PlayClip(narration, narrationVolume, 1f);
+                for (index = 0; index < profile.shots.Length; index++)
+                {
+                    float d = profile.shots[index].duration;
+                    if (_elapsed < cursor + d) break;
+                    cursor += d;
+                }
+
+                if (index >= profile.shots.Length)
+                {
+                    // The last shot has landed on the player's camera.
+                    ApplyCamera(profile.shots.Length - 1, profile.shots[profile.shots.Length - 1].duration);
+                    Finish(false);
+                    return;
+                }
+
+                local = _elapsed - cursor;
             }
 
-            UpdateObserverSilhouette();
-            ApplyShotPose();
-            ApplyTitle();
-
-            if (_elapsed >= SequenceDuration())
+            if (index != _shotIndex)
             {
-                Finish(false);
+                EnterShot(index);
+            }
+
+            FireCues(Mathf.Max(0f, local));
+            UpdatePresentation(Mathf.Max(0f, local));
+            UpdateAudio(Time.unscaledDeltaTime);
+            UpdateRain();
+        }
+
+        private void LateUpdate()
+        {
+            if (!_playing || _shotIndex < 0)
+            {
+                return;
+            }
+
+            float cursor = profile.openingBlackSeconds;
+            for (int i = 0; i < _shotIndex; i++) cursor += profile.shots[i].duration;
+            ApplyCamera(_shotIndex, Mathf.Max(0f, _elapsed - cursor));
+
+            // LightingController drives fog from dread in Update; a shot's own fog wins after it.
+            float fog = profile.shots[_shotIndex].fogDensity;
+            if (fog >= 0f) RenderSettings.fogDensity = fog;
+        }
+
+        private void EnterShot(int index)
+        {
+            _shotIndex = index;
+            OpeningCinematicProfile.Shot shot = profile.shots[index];
+            _cueFired = new bool[shot.cues != null ? shot.cues.Length : 0];
+
+            SetExteriorStageActive(shot.exterior);
+            RenderSettings.fogDensity = shot.fogDensity >= 0f ? shot.fogDensity : _savedFogDensity;
+            if (_rain != null)
+            {
+                ParticleSystem.EmissionModule emission = _rain.emission;
+                emission.enabled = shot.rain;
+                if (!shot.rain) _rain.Clear();
+                else if (!_rain.isPlaying) _rain.Play();
+            }
+
+            if (shot.exterior && _exteriorKeyLight == null && exteriorStageRoot != null)
+            {
+                Transform key = exteriorStageRoot.transform.Find("Exterior_MoonKeyLight");
+                if (key != null && key.TryGetComponent(out _exteriorKeyLight))
+                {
+                    _exteriorKeyBaseIntensity = _exteriorKeyLight.intensity;
+                }
             }
         }
 
-        public void Play()
+        private void FireCues(float local)
         {
-            BindSceneReferences();
+            OpeningCinematicProfile.Shot shot = profile.shots[_shotIndex];
+            if (shot.cues == null) return;
+            for (int i = 0; i < shot.cues.Length; i++)
+            {
+                if (_cueFired[i] || shot.cues[i] == null || local < shot.cues[i].time) continue;
+                _cueFired[i] = true;
+                FireCue(shot.cues[i]);
+            }
+        }
 
-            if (_playing)
+        private void FireCue(OpeningCinematicProfile.Cue cue)
+        {
+            switch (cue.kind)
+            {
+                case OpeningCinematicProfile.CueKind.Voice:
+                    PlayVoice(cue);
+                    break;
+                case OpeningCinematicProfile.CueKind.Sound2D:
+                    if (cue.clip != null && _sfxSource != null)
+                    {
+                        _sfxSource.pitch = cue.pitch;
+                        _sfxSource.PlayOneShot(cue.clip, cue.volume);
+                    }
+                    break;
+                case OpeningCinematicProfile.CueKind.Sound3D:
+                    if (cue.clip != null)
+                    {
+                        if (_audioManager != null) _audioManager.PlayPositionalClip(cue.clip, cue.position, cue.volume, cue.pitch);
+                        else AudioSource.PlayClipAtPoint(cue.clip, cue.position, cue.volume);
+                    }
+                    break;
+                case OpeningCinematicProfile.CueKind.LayerIn:
+                    LayerIn(cue);
+                    break;
+                case OpeningCinematicProfile.CueKind.LayerOut:
+                    LayerOut(cue.layer, cue.duration);
+                    break;
+                case OpeningCinematicProfile.CueKind.Flicker:
+                    Flicker(cue.zone, cue.flicker, cue.duration);
+                    break;
+                case OpeningCinematicProfile.CueKind.Lightning:
+                    if (_lightningRoutine != null) StopCoroutine(_lightningRoutine);
+                    _lightningRoutine = StartCoroutine(LightningRoutine());
+                    break;
+                case OpeningCinematicProfile.CueKind.ObserverAppear:
+                    if (_observer != null)
+                    {
+                        _observerScripted = true;
+                        _observer.BeginAtticFinale(cue.position, cue.lookAt - cue.position);
+                        _observer.SetAtticFinaleWalkAnimation(false);
+                        _observer.SetAtticFinaleColliderEnabled(false);
+                    }
+                    break;
+                case OpeningCinematicProfile.CueKind.ObserverVanish:
+                    if (_observer != null && _observerScripted)
+                    {
+                        _observer.PrepareAtticFinale();
+                    }
+                    break;
+                case OpeningCinematicProfile.CueKind.Title:
+                    _titleStart = _elapsed;
+                    _titleHold = Mathf.Max(1f, cue.duration);
+                    _titleText.text = string.IsNullOrWhiteSpace(profile.title) ? "THE ENDLESS HALLWAY" : profile.title;
+                    _titleText.enabled = true;
+                    break;
+                case OpeningCinematicProfile.CueKind.LocalDarkness:
+                    if (_lighting != null) _lighting.TriggerLocalizedDarkness(cue.position, 9f, cue.duration, 0.05f);
+                    break;
+            }
+        }
+
+        // ---------- Camera ----------
+
+        private void ResolveCamera()
+        {
+            if (_camera == null)
+            {
+                _camera = cameraHorrorController != null ? cameraHorrorController.GetComponent<Camera>() : null;
+                if (_camera == null && playerController != null && playerController.CameraPivot != null)
+                {
+                    _camera = playerController.CameraPivot.GetComponentInChildren<Camera>(true);
+                }
+
+                if (_camera == null) _camera = Camera.main;
+                _cameraTransform = _camera != null ? _camera.transform : null;
+            }
+        }
+
+        private void CaptureCameraHome()
+        {
+            _savedParent = _cameraTransform.parent;
+            _savedLocalPosition = _cameraTransform.localPosition;
+            _savedLocalRotation = _cameraTransform.localRotation;
+            _savedFov = _camera.fieldOfView;
+            _cameraCaptured = true;
+        }
+
+        private void RestoreCameraHome()
+        {
+            if (!_cameraCaptured || _cameraTransform == null) return;
+            if (_cameraTransform.parent != _savedParent) _cameraTransform.SetParent(_savedParent, false);
+            _cameraTransform.localPosition = _savedLocalPosition;
+            _cameraTransform.localRotation = _savedLocalRotation;
+            _camera.fieldOfView = _savedFov;
+            _cameraCaptured = false;
+        }
+
+        private void ApplyCamera(int index, float local)
+        {
+            if (_cameraTransform == null) return;
+            OpeningCinematicProfile.Shot shot = profile.shots[index];
+            float k = Mathf.Clamp01(local / Mathf.Max(0.01f, shot.duration));
+            float e = k * k * k * (k * (k * 6f - 15f) + 10f);
+
+            Quaternion startRot = LookRotation(shot.startLookAt - shot.startPosition);
+            Vector3 endPos;
+            Quaternion endRot;
+            float endFov;
+            if (shot.endOnPlayerCamera)
+            {
+                Pose home = HandoffPose;
+                endPos = home.position;
+                endRot = home.rotation;
+                endFov = _savedFov;
+            }
+            else
+            {
+                endPos = shot.endPosition;
+                endRot = LookRotation(shot.endLookAt - shot.endPosition);
+                endFov = shot.endFov;
+            }
+
+            Vector3 pos = Vector3.Lerp(shot.startPosition, endPos, e);
+            Quaternion rot = Quaternion.Slerp(startRot, endRot, e);
+
+            // Slow hand-held drift; it settles to nothing as the final shot lands.
+            float drift = shot.drift * (shot.endOnPlayerCamera ? 1f - e : 1f);
+            if (drift > 0f)
+            {
+                float t = _elapsed * 0.22f;
+                float yaw = (Mathf.PerlinNoise(t, 3.1f) - 0.5f) * 2f * drift;
+                float pitch = (Mathf.PerlinNoise(7.7f, t) - 0.5f) * 2f * drift * 0.6f;
+                rot = rot * Quaternion.Euler(pitch, yaw, 0f);
+            }
+
+            _cameraTransform.SetPositionAndRotation(pos, rot);
+            _camera.fieldOfView = Mathf.Lerp(shot.startFov, endFov, e);
+
+            // Daniel's first-person body has no head, so the camera only sees it once it is
+            // practically inside his eyes, where it frames exactly like gameplay.
+            if (shot.endOnPlayerCamera && e >= 0.97f) RestorePlayerBody();
+        }
+
+        private static Quaternion LookRotation(Vector3 direction)
+        {
+            return direction.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(direction.normalized, Vector3.up) : Quaternion.identity;
+        }
+
+        // ---------- Presentation ----------
+
+        private void UpdatePresentation(float local)
+        {
+            float fade;
+            if (_elapsed < profile.openingBlackSeconds)
+            {
+                fade = 1f;
+            }
+            else
+            {
+                OpeningCinematicProfile.Shot shot = profile.shots[_shotIndex];
+                fade = 0f;
+                if (shot.holdBlack) fade = 1f;
+                if (shot.fadeInSeconds > 0f && local < shot.fadeInSeconds) fade = Mathf.Max(fade, 1f - local / shot.fadeInSeconds);
+                if (shot.fadeOutSeconds > 0f && local > shot.duration - shot.fadeOutSeconds)
+                {
+                    fade = Mathf.Max(fade, (local - (shot.duration - shot.fadeOutSeconds)) / shot.fadeOutSeconds);
+                }
+            }
+
+            float titleAlpha = 0f;
+            if (_titleStart >= 0f)
+            {
+                float tt = _elapsed - _titleStart;
+                if (tt > _titleHold)
+                {
+                    _titleStart = -1f;
+                    _titleText.enabled = false;
+                }
+                else
+                {
+                    const float edge = 1.1f;
+                    titleAlpha = Mathf.Clamp01(Mathf.Min(tt / edge, (_titleHold - tt) / edge));
+                    fade = 1f;
+                }
+            }
+
+            SetFade(Mathf.Clamp01(fade));
+            if (_titleText.enabled) _titleText.color = new Color(0.86f, 0.82f, 0.74f, titleAlpha);
+
+            // Letterbox eases in with the first shot and opens up as the hand-off lands.
+            float bars = Mathf.Clamp01(_elapsed / 1.5f);
+            OpeningCinematicProfile.Shot current = profile.shots[_shotIndex];
+            if (current.endOnPlayerCamera)
+            {
+                float remaining = current.duration - local;
+                bars = Mathf.Min(bars, Mathf.Clamp01(remaining / 2.5f));
+            }
+
+            SetLetterbox(bars * profile.letterbox);
+
+            if (_hintText.enabled)
+            {
+                float hintAlpha = Mathf.Clamp01((5f - _elapsed) / 1.5f) * 0.55f;
+                _hintText.color = new Color(0.62f, 0.60f, 0.56f, hintAlpha);
+                if (hintAlpha <= 0f) _hintText.enabled = false;
+            }
+        }
+
+        private void SetFade(float alpha)
+        {
+            if (_fade != null) _fade.color = new Color(0f, 0f, 0f, alpha);
+        }
+
+        private void SetLetterbox(float fraction)
+        {
+            if (_barTop == null) return;
+            _barTop.anchorMin = new Vector2(0f, 1f - fraction);
+            _barBottom.anchorMax = new Vector2(1f, fraction);
+        }
+
+        private IEnumerator LightningRoutine()
+        {
+            if (_exteriorKeyLight == null) yield break;
+            float[] pattern = { 7f, 0.4f, 4.5f, 1.0f };
+            float[] holds = { 0.07f, 0.09f, 0.12f, 0f };
+            for (int i = 0; i < pattern.Length; i++)
+            {
+                _exteriorKeyLight.intensity = _exteriorKeyBaseIntensity * pattern[i];
+                yield return new WaitForSecondsRealtime(holds[i]);
+            }
+
+            _exteriorKeyLight.intensity = _exteriorKeyBaseIntensity;
+            _lightningRoutine = null;
+        }
+
+        private void Flicker(HotelLightingZone zone, FlickerProfile flickerProfile, float duration)
+        {
+            if (_lighting == null) return;
+            List<LightFlickerController> lights = _lighting.GetZoneLights(zone);
+            if (lights == null) return;
+            for (int i = 0; i < lights.Count; i++)
+            {
+                if (lights[i] == null) continue;
+                if (lights[i].TriggerFlicker(flickerProfile, duration, 0.15f, 1f, true) && !_flickered.Contains(lights[i]))
+                {
+                    _flickered.Add(lights[i]);
+                }
+            }
+        }
+
+        // ---------- Audio ----------
+
+        private void EnsureAudio()
+        {
+            ResolveMixerGroups();
+            if (_voiceSource == null) _voiceSource = CreateSource("IntroNarratorVoice", _voiceGroup);
+            if (_sfxSource == null) _sfxSource = CreateSource("IntroCueSfx", _horrorGroup);
+            _voiceSource.outputAudioMixerGroup = _voiceGroup;
+            _sfxSource.outputAudioMixerGroup = _horrorGroup;
+            _voiceSource.priority = 0;
+        }
+
+        private void ResolveMixerGroups()
+        {
+            if (_voiceGroup != null && _ambienceGroup != null && _horrorGroup != null) return;
+
+            SettingsManager settings = SettingsManager.Instance;
+            if (settings != null)
+            {
+                _voiceGroup = settings.VoiceGroup;
+                _ambienceGroup = settings.AmbienceGroup;
+                _horrorGroup = settings.EffectsGroup;
+            }
+
+            AudioMixer mixer = settings != null ? settings.Mixer : null;
+            if (mixer == null) mixer = Resources.Load<AudioMixer>("Audio/EndlessHallwayMixer");
+            if (mixer != null)
+            {
+                if (_voiceGroup == null) _voiceGroup = FindGroup(mixer, "Voice");
+                if (_ambienceGroup == null) _ambienceGroup = FindGroup(mixer, "Ambience");
+                AudioMixerGroup horror = FindGroup(mixer, "Horror");
+                if (horror != null) _horrorGroup = horror;
+                if (_horrorGroup == null) _horrorGroup = FindGroup(mixer, "Effects");
+            }
+        }
+
+        private static AudioMixerGroup FindGroup(AudioMixer mixer, string groupName)
+        {
+            AudioMixerGroup[] groups = mixer.FindMatchingGroups(groupName);
+            for (int i = 0; i < groups.Length; i++)
+            {
+                if (groups[i].name == groupName) return groups[i];
+            }
+
+            return null;
+        }
+
+        private AudioSource CreateSource(string sourceName, AudioMixerGroup group)
+        {
+            GameObject go = new GameObject(sourceName);
+            go.transform.SetParent(transform, false);
+            AudioSource source = go.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 0f;
+            source.ignoreListenerPause = true;
+            source.outputAudioMixerGroup = group;
+            return source;
+        }
+
+        private void PlayVoice(OpeningCinematicProfile.Cue cue)
+        {
+            if (cue.clip == null || _voiceSource == null)
             {
                 return;
             }
 
-            if (cinematicCamera == null)
+            _voiceSource.Stop();
+            _voiceSource.clip = cue.clip;
+            _voiceSource.volume = cue.volume * profile.voiceVolume;
+            _voiceSource.pitch = 1f;
+            _voiceSource.Play();
+            _voiceLinesPlayed.Add(cue.clip);
+
+            // Gameplay beds share the AmbienceBed duck the horror layer already uses.
+            HorrorAudioController horror = HorrorAudioController.Ensure();
+            if (horror != null) horror.DuckAmbienceBed(profile.voiceDuckDb * 0.75f, cue.clip.length, 1.2f);
+        }
+
+        private void LayerIn(OpeningCinematicProfile.Cue cue)
+        {
+            if (string.IsNullOrEmpty(cue.layer)) return;
+            if (!_layers.TryGetValue(cue.layer, out Layer layer))
             {
-                cinematicCamera = Camera.main;
+                // Named for what it carries so the settings router treats it as ambience.
+                AudioSource src = CreateSource("Intro" + cue.layer + "Ambience", _ambienceGroup);
+                src.loop = true;
+                layer = new Layer { Source = src, LowPass = src.gameObject.AddComponent<AudioLowPassFilter>() };
+                _layers[cue.layer] = layer;
             }
 
-            if (cinematicCamera == null)
+            AudioSource s = layer.Source;
+            if (cue.clip != null && s.clip != cue.clip)
             {
-                Debug.LogError("[CinematicIntro] Needs a cinematic camera or MainCamera.", this);
-                return;
+                s.clip = cue.clip;
+                s.Stop();
+                layer.Volume = 0f;
             }
 
-            _finished = false;
-            _hasPlayedInSession = true;
-            _playing = true;
-            IsAnyIntroPlaying = true;
-            _elapsed = 0f;
-            _nextCue = 0;
-            _nextWhisper = 0;
-            _whisperTimer = 0f;
-            _lastShotIndex = -1;
-            _narrationStarted = false;
-            _observerStaged = false;
-
-            Time.timeScale = 1f;
-            EnsureOverlay();
-            CaptureBaselineState();
-
-            SetEvidencePropsActive(true);
-            SetExteriorStageActive(shots != null && shots.Length > 0 && shots[0] != null && shots[0].usesExteriorStage);
-            SetCrosshairVisible(false);
-
-            if (loopManager != null)
+            s.spatialBlend = cue.spatial ? 1f : 0f;
+            s.minDistance = 1.5f;
+            s.maxDistance = 22f;
+            s.rolloffMode = AudioRolloffMode.Logarithmic;
+            s.dopplerLevel = 0f;
+            s.transform.position = cue.position;
+            s.pitch = cue.pitch;
+            layer.LowPass.enabled = cue.muffled;
+            layer.LowPass.cutoffFrequency = 900f;
+            layer.Target = cue.volume;
+            layer.Rate = Mathf.Abs(cue.volume - layer.Volume) / Mathf.Max(0.05f, cue.duration);
+            if (!s.isPlaying && s.clip != null)
             {
-                loopManager.SetGameplayPaused(true);
+                // Beds start anywhere so repeats never line up; the score starts at its first bar.
+                s.time = cue.layer == "Music" ? 0f : UnityEngine.Random.Range(0f, Mathf.Max(0f, s.clip.length - 1f));
+                s.Play();
             }
+        }
+
+        private void LayerOut(string layerName, float seconds)
+        {
+            if (string.IsNullOrEmpty(layerName) || !_layers.TryGetValue(layerName, out Layer layer)) return;
+            layer.Target = 0f;
+            layer.Rate = layer.Volume / Mathf.Max(0.05f, seconds);
+        }
+
+        private void UpdateAudio(float dt)
+        {
+            bool speaking = _voiceSource != null && _voiceSource.isPlaying;
+            float duckTarget = speaking ? Mathf.Pow(10f, -profile.voiceDuckDb / 20f) : 1f;
+            _duck = Mathf.MoveTowards(_duck, duckTarget, dt * (speaking ? 2.5f : 0.8f));
+            StepLayers(dt, _duck);
+        }
+
+        private void StepLayers(float dt, float duck)
+        {
+            foreach (KeyValuePair<string, Layer> pair in _layers)
+            {
+                Layer layer = pair.Value;
+                layer.Volume = Mathf.MoveTowards(layer.Volume, layer.Target, layer.Rate * dt);
+                layer.Source.volume = layer.Volume * duck;
+                if (layer.Volume <= 0.0001f && layer.Target <= 0f && layer.Source.isPlaying)
+                {
+                    layer.Source.Stop();
+                }
+            }
+        }
+
+        /// <summary>After the hand-off the intro's own beds fade under the gameplay ambience.</summary>
+        private IEnumerator FadeLayersAfterHandoff(float seconds)
+        {
+            foreach (Layer layer in _layers.Values)
+            {
+                layer.Target = 0f;
+                layer.Rate = layer.Volume / Mathf.Max(0.05f, seconds);
+            }
+
+            float t = 0f;
+            while (t < seconds + 0.1f)
+            {
+                t += Time.unscaledDeltaTime;
+                _duck = Mathf.MoveTowards(_duck, 1f, Time.unscaledDeltaTime);
+                StepLayers(Time.unscaledDeltaTime, _duck);
+                yield return null;
+            }
+
+            foreach (Layer layer in _layers.Values)
+            {
+                layer.Source.Stop();
+                layer.Volume = 0f;
+            }
+
+            _tailRoutine = null;
+        }
+
+        // ---------- Rain ----------
+
+        private void EnsureRain()
+        {
+            if (_rain != null) return;
+
+            GameObject go = new GameObject("IntroRainCurtain");
+            go.transform.SetParent(transform, false);
+            go.SetActive(false);
+            _rain = go.AddComponent<ParticleSystem>();
+            _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            ParticleSystem.MainModule main = _rain.main;
+            main.loop = true;
+            main.duration = 5f;
+            main.startLifetime = 1.1f;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.012f, 0.022f);
+            main.startColor = new Color(0.68f, 0.74f, 0.82f, 0.32f);
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = 4000;
+            main.useUnscaledTime = true;
+            main.playOnAwake = false;
+
+            ParticleSystem.EmissionModule emission = _rain.emission;
+            emission.rateOverTime = 2600f;
+            emission.enabled = false;
+
+            ParticleSystem.ShapeModule shape = _rain.shape;
+            shape.shapeType = ParticleSystemShapeType.Box;
+            shape.scale = new Vector3(26f, 0.5f, 26f);
+
+            ParticleSystem.VelocityOverLifetimeModule velocity = _rain.velocityOverLifetime;
+            velocity.enabled = true;
+            velocity.space = ParticleSystemSimulationSpace.World;
+            velocity.x = new ParticleSystem.MinMaxCurve(-1.4f, -0.8f);
+            velocity.y = new ParticleSystem.MinMaxCurve(-19f, -15f);
+            velocity.z = new ParticleSystem.MinMaxCurve(0.4f, 0.9f);
+
+            ParticleSystemRenderer renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = ParticleSystemRenderMode.Stretch;
+            renderer.velocityScale = 0.045f;
+            renderer.lengthScale = 1.6f;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            if (profile.rainMaterial != null) renderer.sharedMaterial = profile.rainMaterial;
+
+            go.SetActive(true);
+        }
+
+        private void UpdateRain()
+        {
+            if (_rain == null || _cameraTransform == null) return;
+            _rain.transform.position = _cameraTransform.position + Vector3.up * 9f + _cameraTransform.forward * 6f;
+        }
+
+        private void StopRain()
+        {
+            if (_rain == null) return;
+            ParticleSystem.EmissionModule emission = _rain.emission;
+            emission.enabled = false;
+            _rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        // ---------- Gameplay hand-off ----------
+
+        private void LockGameplay()
+        {
+            if (gameplayBehavioursToDisable != null)
+            {
+                _behaviourWasEnabled = new bool[gameplayBehavioursToDisable.Length];
+                for (int i = 0; i < gameplayBehavioursToDisable.Length; i++)
+                {
+                    Behaviour behaviour = gameplayBehavioursToDisable[i];
+                    if (behaviour == null) continue;
+                    _behaviourWasEnabled[i] = behaviour.enabled;
+                    behaviour.enabled = false;
+                }
+            }
+
+            if (loopManager != null) loopManager.SetGameplayPaused(true);
 
             if (playerController != null)
             {
@@ -239,10 +861,7 @@ namespace EndlessHallway.Cinematics
                 playerController.SetExternalPauseActive(true);
             }
 
-            if (playerInteraction != null)
-            {
-                playerInteraction.SetInteractionEnabled(false);
-            }
+            if (playerInteraction != null) playerInteraction.SetInteractionEnabled(false);
 
             if (cameraHorrorController != null)
             {
@@ -250,471 +869,45 @@ namespace EndlessHallway.Cinematics
                 cameraHorrorController.enabled = false;
             }
 
-            // Detach camera temporarily only in transform space while preserving original parent reference.
-            if (cinematicAudioSource != null && ambientBedClip != null)
+            if (Application.isPlaying && !Application.isBatchMode)
             {
-                cinematicAudioSource.clip = ambientBedClip;
-                cinematicAudioSource.loop = true;
-                cinematicAudioSource.volume = ambientBedVolume;
-                cinematicAudioSource.pitch = 1f;
-                cinematicAudioSource.Play();
-            }
-
-            _blackOverlay.color = Color.black;
-            _titleText.enabled = false;
-            if (_whisperText != null)
-            {
-                _whisperText.enabled = false;
-                _whisperText.text = string.Empty;
-            }
-
-            if (_fadeRoutine != null)
-            {
-                StopCoroutine(_fadeRoutine);
-            }
-            _fadeRoutine = StartCoroutine(OpeningFadeRoutine());
-            Debug.Log("[CinematicIntro] Opening cinematic sequence started.");
-        }
-
-        public void Skip()
-        {
-            if (!_playing)
-            {
-                return;
-            }
-
-            SuppressPauseUntilRealtime = Time.unscaledTime + 0.25f;
-            Finish(true);
-        }
-
-        public void ConfigureRuntime(
-            Camera cam,
-            Shot[] configuredShots,
-            TimedCue[] configuredCues,
-            WhisperLine[] configuredWhispers,
-            AudioSource audioSource,
-            AudioClip windBed,
-            AudioClip narrationClip,
-            GameObject exteriorRoot,
-            GameObject evidenceRoot,
-            Behaviour[] behavioursToDisable)
-        {
-            cinematicCamera = cam;
-            shots = configuredShots ?? Array.Empty<Shot>();
-            audioCues = configuredCues ?? Array.Empty<TimedCue>();
-            whisperLines = configuredWhispers ?? Array.Empty<WhisperLine>();
-            cinematicAudioSource = audioSource;
-            ambientBedClip = windBed;
-            narration = narrationClip;
-            exteriorStageRoot = exteriorRoot;
-            evidencePropsRoot = evidenceRoot;
-            gameplayBehavioursToDisable = behavioursToDisable;
-        }
-
-        private IEnumerator OpeningFadeRoutine()
-        {
-            if (openingBlackSeconds > 0f)
-            {
-                yield return new WaitForSecondsRealtime(openingBlackSeconds);
-            }
-
-            if (!_playing)
-            {
-                yield break;
-            }
-
-            yield return FadeOverlay(1f, 0f, shotCutFadeSeconds);
-        }
-
-        private float SequenceDuration()
-        {
-            return Mathf.Max(titleAtSeconds + titleHoldSeconds + closingFadeSeconds, openingBlackSeconds + 0.5f);
-        }
-
-        private void ApplyShotPose()
-        {
-            if (shots == null || shots.Length == 0)
-            {
-                return;
-            }
-
-            float cursor = openingBlackSeconds;
-            Transform previous = null;
-            Vector3 fromPosition = cinematicCamera.transform.position;
-            Quaternion fromRotation = cinematicCamera.transform.rotation;
-            float fromFov = _cameraStartFov;
-
-            for (int i = 0; i < shots.Length; i++)
-            {
-                Shot shot = shots[i];
-                if (shot == null || shot.anchor == null)
-                {
-                    continue;
-                }
-
-                float duration = Mathf.Max(0.1f, shot.seconds);
-                if (_elapsed < cursor + duration)
-                {
-                    if (_lastShotIndex != i)
-                    {
-                        _lastShotIndex = i;
-                        OnEnteredShot(shot);
-                    }
-
-                    Vector3 shotStartPos = shot.startAnchor != null ? shot.startAnchor.position : fromPosition;
-                    Quaternion shotStartRot = shot.startAnchor != null ? shot.startAnchor.rotation : fromRotation;
-                    float shotStartFov = shot.startAnchor != null ? shot.startFieldOfView : fromFov;
-
-                    float localElapsed = Mathf.Max(0f, _elapsed - cursor);
-                    float t = Mathf.Clamp01(localElapsed / duration);
-                    float smooth = t * t * (3f - 2f * t);
-
-                    cinematicCamera.transform.position = Vector3.Lerp(shotStartPos, shot.anchor.position, smooth);
-                    cinematicCamera.transform.rotation = Quaternion.Slerp(shotStartRot, shot.anchor.rotation, smooth);
-                    cinematicCamera.fieldOfView = Mathf.Lerp(shotStartFov, shot.fieldOfView, smooth);
-
-                    if (shot.cutFadeOnEntry && _elapsed < titleAtSeconds)
-                    {
-                        if (localElapsed < 0.25f)
-                        {
-                            SetOverlayAlpha(1f - localElapsed / 0.25f);
-                        }
-                        else if (_elapsed >= openingBlackSeconds + shotCutFadeSeconds)
-                        {
-                            SetOverlayAlpha(0f);
-                        }
-                    }
-
-                    ApplyShotLightsFlicker(shot, smooth);
-                    return;
-                }
-
-                cursor += duration;
-                previous = shot.anchor;
-                fromPosition = previous.position;
-                fromRotation = previous.rotation;
-                fromFov = shot.fieldOfView;
-            }
-
-            if (previous != null)
-            {
-                cinematicCamera.transform.SetPositionAndRotation(previous.position, previous.rotation);
-                cinematicCamera.fieldOfView = fromFov;
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
             }
         }
 
-        private void OnEnteredShot(Shot shot)
+        private void HidePlayerBody()
         {
-            SetExteriorStageActive(shot.usesExteriorStage);
-
-            if (shot.fogDensityOverride >= 0f)
+            RestorePlayerBody();
+            FirstPersonBody body = FindFirstObjectByType<FirstPersonBody>();
+            if (body == null) return;
+            foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))
             {
-                RenderSettings.fogDensity = shot.fogDensityOverride;
-            }
-            else if (_baselineFogCaptured)
-            {
-                RenderSettings.fogDensity = _baselineFogDensity;
+                if (r.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly) continue;
+                _hiddenBody.Add(r);
+                _hiddenBodyModes.Add(r.shadowCastingMode);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.ShadowsOnly;
             }
         }
 
-        private static void ApplyShotLightsFlicker(Shot shot, float progress)
+        private void RestorePlayerBody()
         {
-            if (shot.flickerLights == null || shot.flickerLights.Length == 0 || progress < 0.30f)
+            for (int i = 0; i < _hiddenBody.Count; i++)
             {
-                return;
+                if (_hiddenBody[i] != null) _hiddenBody[i].shadowCastingMode = _hiddenBodyModes[i];
             }
 
-            float pulse = Mathf.PerlinNoise(progress * 32f, shot.anchor.GetInstanceID() * 0.01f);
-            float scale = pulse > 0.68f ? 0.14f : 1f;
-            for (int i = 0; i < shot.flickerLights.Length; i++)
-            {
-                Light targetLight = shot.flickerLights[i];
-                if (targetLight != null && scale < 0.5f)
-                {
-                    targetLight.intensity *= scale;
-                }
-            }
+            _hiddenBody.Clear();
+            _hiddenBodyModes.Clear();
         }
 
-        private void UpdateObserverSilhouette()
+        /// <summary>Stands the player where Loop 1 begins, looking straight ahead, before any shot runs.</summary>
+        private void PlacePlayerAtLobbyStart()
         {
-            if (observerAI == null || _observerStaged)
-            {
-                return;
-            }
-
-            if (_elapsed >= observerVisibleAtSeconds && _elapsed < titleAtSeconds)
-            {
-                _observerStaged = true;
-                observerAI.BeginAtticFinale(observerCorridorPosition, Vector3.forward);
-                observerAI.SetAtticFinaleFaceReveal(false);
-                observerAI.SetAtticFinaleColliderEnabled(false);
-                observerAI.SetAtticFinaleWalkAnimation(false);
-            }
-        }
-
-        private void PlayDueAudio()
-        {
-            if (audioCues == null)
-            {
-                return;
-            }
-
-            while (_nextCue < audioCues.Length)
-            {
-                TimedCue cue = audioCues[_nextCue];
-                if (cue == null)
-                {
-                    _nextCue++;
-                    continue;
-                }
-
-                if (_elapsed < cue.atSeconds)
-                {
-                    break;
-                }
-
-                _nextCue++;
-                if (cue.clip != null)
-                {
-                    if (audioManager != null && cue.worldAnchor != null)
-                    {
-                        audioManager.PlayPositionalClip(cue.clip, cue.worldAnchor.position, cue.volume, cue.pitch);
-                    }
-                    else
-                    {
-                        PlayClip(cue.clip, cue.volume, cue.pitch);
-                    }
-                }
-            }
-        }
-
-        private void UpdateWhispers()
-        {
-            if (_whisperText == null)
-            {
-                return;
-            }
-
-            if (whisperLines != null)
-            {
-                while (_nextWhisper < whisperLines.Length)
-                {
-                    WhisperLine line = whisperLines[_nextWhisper];
-                    if (line == null)
-                    {
-                        _nextWhisper++;
-                        continue;
-                    }
-
-                    if (_elapsed < line.atSeconds)
-                    {
-                        break;
-                    }
-
-                    _nextWhisper++;
-                    _whisperText.text = line.text ?? string.Empty;
-                    _whisperText.enabled = !string.IsNullOrWhiteSpace(_whisperText.text);
-                    _whisperTimer = line.durationSeconds;
-                }
-            }
-
-            if (_whisperTimer > 0f)
-            {
-                _whisperTimer -= Time.unscaledDeltaTime;
-                if (_whisperTimer <= 0f)
-                {
-                    _whisperText.enabled = false;
-                    _whisperText.text = string.Empty;
-                }
-            }
-        }
-
-        private void PlayClip(AudioClip clip, float volume, float pitch)
-        {
-            if (cinematicAudioSource == null || clip == null)
-            {
-                return;
-            }
-
-            cinematicAudioSource.pitch = pitch;
-            cinematicAudioSource.PlayOneShot(clip, volume);
-        }
-
-        private void ApplyTitle()
-        {
-            if (_elapsed >= titleAtSeconds && _elapsed < titleAtSeconds + titleHoldSeconds)
-            {
-                if (_whisperText != null)
-                {
-                    _whisperText.enabled = false;
-                }
-
-                _titleText.enabled = true;
-                float t = Mathf.Clamp01((_elapsed - titleAtSeconds) / 0.85f);
-                Color color = _titleText.color;
-                color.a = t;
-                _titleText.color = color;
-                _blackOverlay.color = Color.black;
-            }
-            else if (_elapsed >= titleAtSeconds + titleHoldSeconds)
-            {
-                _titleText.enabled = false;
-                float fadeStart = titleAtSeconds + titleHoldSeconds;
-                float alpha = closingFadeSeconds <= 0f
-                    ? 0f
-                    : 1f - Mathf.Clamp01((_elapsed - fadeStart) / closingFadeSeconds);
-                _blackOverlay.color = new Color(0f, 0f, 0f, alpha);
-            }
-        }
-
-        private void CaptureBaselineState()
-        {
-            _cameraParent = cinematicCamera.transform.parent;
-            _cameraStartLocalPosition = cinematicCamera.transform.localPosition;
-            _cameraStartLocalRotation = cinematicCamera.transform.localRotation;
-            _cameraStartFov = cinematicCamera.fieldOfView;
-
-            if (!_baselineFogCaptured)
-            {
-                _baselineFogDensity = RenderSettings.fogDensity;
-                _baselineFogCaptured = true;
-            }
-
-            if (gameplayBehavioursToDisable != null)
-            {
-                _behaviourWasEnabled = new bool[gameplayBehavioursToDisable.Length];
-                for (int i = 0; i < gameplayBehavioursToDisable.Length; i++)
-                {
-                    Behaviour behaviour = gameplayBehavioursToDisable[i];
-                    if (behaviour == null)
-                    {
-                        continue;
-                    }
-
-                    _behaviourWasEnabled[i] = behaviour.enabled;
-                    behaviour.enabled = false;
-                }
-            }
-
-            if (shots != null)
-            {
-                _lightBaseIntensity = new float[shots.Length][];
-                for (int i = 0; i < shots.Length; i++)
-                {
-                    Light[] lights = shots[i] != null ? shots[i].flickerLights : null;
-                    _lightBaseIntensity[i] = new float[lights != null ? lights.Length : 0];
-                    if (lights == null)
-                    {
-                        continue;
-                    }
-
-                    for (int j = 0; j < lights.Length; j++)
-                    {
-                        _lightBaseIntensity[i][j] = lights[j] != null ? lights[j].intensity : 0f;
-                    }
-                }
-            }
-        }
-
-        private void EnsureOverlay()
-        {
-            if (_canvas != null)
-            {
-                return;
-            }
-
-            GameObject canvasObject = new GameObject(
-                "Cinematic Intro Overlay",
-                typeof(Canvas),
-                typeof(CanvasScaler),
-                typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            _canvas = canvasObject.GetComponent<Canvas>();
-            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 50;
-
-            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920f, 1080f);
-
-            GameObject black = new GameObject("Fade", typeof(RectTransform), typeof(Image));
-            black.transform.SetParent(canvasObject.transform, false);
-            RectTransform blackRect = black.GetComponent<RectTransform>();
-            blackRect.anchorMin = Vector2.zero;
-            blackRect.anchorMax = Vector2.one;
-            blackRect.offsetMin = Vector2.zero;
-            blackRect.offsetMax = Vector2.zero;
-            _blackOverlay = black.GetComponent<Image>();
-            _blackOverlay.color = Color.black;
-            _blackOverlay.raycastTarget = false;
-
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null)
-            {
-                font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            }
-
-            GameObject titleObject = new GameObject("Title", typeof(RectTransform), typeof(Text));
-            titleObject.transform.SetParent(canvasObject.transform, false);
-            RectTransform titleRect = titleObject.GetComponent<RectTransform>();
-            titleRect.anchorMin = new Vector2(0.08f, 0.43f);
-            titleRect.anchorMax = new Vector2(0.92f, 0.57f);
-            titleRect.offsetMin = Vector2.zero;
-            titleRect.offsetMax = Vector2.zero;
-            _titleText = titleObject.GetComponent<Text>();
-            _titleText.text = title;
-            _titleText.alignment = TextAnchor.MiddleCenter;
-            _titleText.font = font;
-            _titleText.fontSize = 54;
-            _titleText.color = new Color(0.86f, 0.84f, 0.78f, 0f);
-            _titleText.raycastTarget = false;
-            _titleText.enabled = false;
-
-            GameObject whisperObject = new GameObject("WhisperCaption", typeof(RectTransform), typeof(Text));
-            whisperObject.transform.SetParent(canvasObject.transform, false);
-            RectTransform whisperRect = whisperObject.GetComponent<RectTransform>();
-            whisperRect.anchorMin = new Vector2(0.12f, 0.06f);
-            whisperRect.anchorMax = new Vector2(0.88f, 0.14f);
-            whisperRect.offsetMin = Vector2.zero;
-            whisperRect.offsetMax = Vector2.zero;
-            _whisperText = whisperObject.GetComponent<Text>();
-            _whisperText.alignment = TextAnchor.MiddleCenter;
-            _whisperText.font = font;
-            _whisperText.fontSize = 24;
-            _whisperText.color = new Color(0.82f, 0.80f, 0.75f, 0.90f);
-            _whisperText.raycastTarget = false;
-            _whisperText.enabled = false;
-        }
-
-        private IEnumerator FadeOverlay(float from, float to, float seconds)
-        {
-            if (seconds <= 0f)
-            {
-                SetOverlayAlpha(to);
-                yield break;
-            }
-
-            float elapsed = 0f;
-            while (elapsed < seconds && _playing)
-            {
-                elapsed += Time.unscaledDeltaTime;
-                SetOverlayAlpha(Mathf.Lerp(from, to, Mathf.Clamp01(elapsed / seconds)));
-                yield return null;
-            }
-
-            if (_playing)
-            {
-                SetOverlayAlpha(to);
-            }
-        }
-
-        private void SetOverlayAlpha(float alpha)
-        {
-            if (_blackOverlay != null)
-            {
-                _blackOverlay.color = new Color(0f, 0f, 0f, alpha);
-            }
+            if (playerController == null) return;
+            Vector3 position = loopManager != null ? loopManager.LoopStartPosition : playerController.transform.position;
+            Quaternion rotation = loopManager != null ? loopManager.LoopStartRotation : playerController.transform.rotation;
+            playerController.TeleportTo(position, rotation, true);
         }
 
         private void Finish(bool skipped)
@@ -728,52 +921,48 @@ namespace EndlessHallway.Cinematics
             _playing = false;
             IsAnyIntroPlaying = false;
 
-            if (_fadeRoutine != null)
+            if (_lightningRoutine != null)
             {
-                StopCoroutine(_fadeRoutine);
-                _fadeRoutine = null;
+                StopCoroutine(_lightningRoutine);
+                _lightningRoutine = null;
             }
 
-            if (cinematicAudioSource != null)
+            if (_exteriorKeyLight != null) _exteriorKeyLight.intensity = _exteriorKeyBaseIntensity;
+            if (skipped)
             {
-                cinematicAudioSource.Stop();
-                cinematicAudioSource.clip = null;
-                cinematicAudioSource.loop = false;
+                for (int i = 0; i < _flickered.Count; i++)
+                {
+                    if (_flickered[i] != null) _flickered[i].RestoreImmediate();
+                }
+
+                if (_voiceSource != null) _voiceSource.Stop();
             }
+
+            _flickered.Clear();
+            StopRain();
+            if (_cameraCaptured) RenderSettings.fogDensity = _savedFogDensity;
+
+            if (_observer != null && _observerScripted)
+            {
+                _observer.EndScriptedAppearance();
+            }
+
+            _observerScripted = false;
 
             SetExteriorStageActive(false);
-            SetEvidencePropsActive(false);
+            SetEvidencePropsActive(showEvidencePropsDuringGameplay);
 
-            if (_observerStaged && observerAI != null)
-            {
-                observerAI.ReleaseAtticFinaleControl();
-                _observerStaged = false;
-            }
-
-            if (_baselineFogCaptured)
-            {
-                RenderSettings.fogDensity = _baselineFogDensity;
-            }
-
-            RestoreCameraAndLights();
+            // Same pose the last frame showed, now owned by the player's rig again.
+            RestoreCameraHome();
+            RestorePlayerBody();
             RestoreGameplayBehaviours();
             SetCrosshairVisible(true);
 
-            if (_blackOverlay != null)
-            {
-                SetOverlayAlpha(0f);
-            }
-
-            if (_titleText != null)
-            {
-                _titleText.enabled = false;
-            }
-
-            if (_whisperText != null)
-            {
-                _whisperText.enabled = false;
-                _whisperText.text = string.Empty;
-            }
+            SetFade(0f);
+            SetLetterbox(0f);
+            if (_titleText != null) _titleText.enabled = false;
+            if (_hintText != null) _hintText.enabled = false;
+            _titleStart = -1f;
 
             Time.timeScale = 1f;
 
@@ -789,10 +978,7 @@ namespace EndlessHallway.Cinematics
                 playerController.SetExternalPauseActive(false);
             }
 
-            if (playerInteraction != null)
-            {
-                playerInteraction.SetInteractionEnabled(true);
-            }
+            if (playerInteraction != null) playerInteraction.SetInteractionEnabled(true);
 
             if (cameraHorrorController != null)
             {
@@ -806,46 +992,16 @@ namespace EndlessHallway.Cinematics
                 Cursor.visible = false;
             }
 
+            // The intro's rain and room tone fade under the hotel ambience instead of cutting.
+            if (_layers.Count > 0 && isActiveAndEnabled)
+            {
+                float seconds = skipped ? 0.8f : (profile != null ? profile.handoffAudioFadeSeconds : 3f);
+                _tailRoutine = StartCoroutine(FadeLayersAfterHandoff(seconds));
+            }
+
             onFinished?.Invoke();
             OnIntroCompleted?.Invoke(skipped);
-            Debug.Log(skipped ? "[CinematicIntro] Intro skipped cleanly; Loop 1 started." : "[CinematicIntro] Intro completed cleanly; Loop 1 started.");
-        }
-
-        private void RestoreCameraAndLights()
-        {
-            if (cinematicCamera != null)
-            {
-                if (_cameraParent != null && cinematicCamera.transform.parent != _cameraParent)
-                {
-                    cinematicCamera.transform.SetParent(_cameraParent, false);
-                }
-
-                cinematicCamera.transform.localPosition = _cameraStartLocalPosition;
-                cinematicCamera.transform.localRotation = _cameraStartLocalRotation;
-                cinematicCamera.fieldOfView = _cameraStartFov;
-            }
-
-            if (shots == null || _lightBaseIntensity == null)
-            {
-                return;
-            }
-
-            for (int i = 0; i < shots.Length && i < _lightBaseIntensity.Length; i++)
-            {
-                Light[] lights = shots[i] != null ? shots[i].flickerLights : null;
-                if (lights == null)
-                {
-                    continue;
-                }
-
-                for (int j = 0; j < lights.Length && j < _lightBaseIntensity[i].Length; j++)
-                {
-                    if (lights[j] != null)
-                    {
-                        lights[j].intensity = _lightBaseIntensity[i][j];
-                    }
-                }
-            }
+            Debug.Log(skipped ? "[Intro] Opening cinematic skipped; Loop 1 started." : "[Intro] Opening cinematic finished; control handed to the player at the lobby start.");
         }
 
         private void RestoreGameplayBehaviours()
@@ -862,11 +1018,91 @@ namespace EndlessHallway.Cinematics
                     gameplayBehavioursToDisable[i].enabled = _behaviourWasEnabled[i];
                 }
             }
+
+            _behaviourWasEnabled = null;
+        }
+
+        // ---------- UI: fade, letterbox, title ----------
+
+        private void EnsureOverlay()
+        {
+            if (_canvas != null)
+            {
+                return;
+            }
+
+            GameObject canvasObject = new GameObject("Intro Cinematic Overlay", typeof(Canvas), typeof(CanvasScaler));
+            canvasObject.transform.SetParent(transform, false);
+            _canvas = canvasObject.GetComponent<Canvas>();
+            _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            _canvas.sortingOrder = 50;
+
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            _barTop = CreateImage(canvasObject.transform, "LetterboxTop", new Vector2(0f, 1f), Vector2.one).rectTransform;
+            _barBottom = CreateImage(canvasObject.transform, "LetterboxBottom", Vector2.zero, new Vector2(1f, 0f)).rectTransform;
+            _fade = CreateImage(canvasObject.transform, "Fade", Vector2.zero, Vector2.one);
+
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            _titleText = CreateText(canvasObject.transform, "Title", font, 64, new Vector2(0.08f, 0.42f), new Vector2(0.92f, 0.58f));
+            _titleText.fontStyle = FontStyle.Normal;
+            _titleText.enabled = false;
+            _hintText = CreateText(canvasObject.transform, "SkipHint", font, 18, new Vector2(0.60f, 0.015f), new Vector2(0.97f, 0.06f));
+            _hintText.alignment = TextAnchor.LowerRight;
+            _hintText.text = "ESC  skip";
+        }
+
+        private static Image CreateImage(Transform parent, string objectName, Vector2 min, Vector2 max)
+        {
+            GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(parent, false);
+            Stretch(go.GetComponent<RectTransform>(), min, max);
+            Image image = go.GetComponent<Image>();
+            image.color = Color.black;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Text CreateText(Transform parent, string objectName, Font font, int size, Vector2 min, Vector2 max)
+        {
+            GameObject go = new GameObject(objectName, typeof(RectTransform), typeof(Text));
+            go.transform.SetParent(parent, false);
+            Stretch(go.GetComponent<RectTransform>(), min, max);
+            Text text = go.GetComponent<Text>();
+            text.font = font;
+            text.fontSize = size;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            text.verticalOverflow = VerticalWrapMode.Overflow;
+            text.raycastTarget = false;
+            text.color = new Color(1f, 1f, 1f, 0f);
+            return text;
+        }
+
+        private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
+        {
+            rect.anchorMin = min;
+            rect.anchorMax = max;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        // ---------- Scene helpers ----------
+
+        private void LoadProfileIfMissing()
+        {
+            if (profile == null)
+            {
+                profile = OpeningCinematicProfile.LoadDefault();
+            }
         }
 
         private void SetExteriorStageActive(bool active)
         {
-            if (exteriorStageRoot != null)
+            if (exteriorStageRoot != null && exteriorStageRoot.activeSelf != active)
             {
                 exteriorStageRoot.SetActive(active);
             }
@@ -885,10 +1121,6 @@ namespace EndlessHallway.Cinematics
             if (_crosshairObject == null)
             {
                 _crosshairObject = GameObject.Find("Crosshair");
-                if (_crosshairObject != null)
-                {
-                    _crosshairWasActive = _crosshairObject.activeSelf;
-                }
             }
 
             if (_crosshairObject != null)
@@ -903,22 +1135,22 @@ namespace EndlessHallway.Cinematics
             if (playerInteraction == null) playerInteraction = FindFirstObjectByType<PlayerInteraction>();
             if (cameraHorrorController == null) cameraHorrorController = FindFirstObjectByType<CameraHorrorController>();
             if (loopManager == null) loopManager = FindFirstObjectByType<LoopManager>();
-            if (audioManager == null) audioManager = FindFirstObjectByType<AudioManager>();
-            if (observerAI == null) observerAI = FindFirstObjectByType<ObserverAI>();
-            if (cinematicCamera == null) cinematicCamera = Camera.main;
+            if (_observer == null) _observer = FindFirstObjectByType<ObserverAI>();
+            if (_lighting == null) _lighting = FindFirstObjectByType<LightingController>();
+            if (_audioManager == null) _audioManager = FindFirstObjectByType<AudioManager>();
         }
 
         private static bool WasEscapePressedThisFrame()
         {
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            var devices = InputSystem.devices;
+            for (int i = 0; i < devices.Count; i++)
             {
-                return true;
-            }
+                if (devices[i] is Keyboard kb && kb.escapeKey.wasPressedThisFrame)
+                {
+                    return true;
+                }
 
-            var keyboards = InputSystem.devices;
-            for (int i = 0; i < keyboards.Count; i++)
-            {
-                if (keyboards[i] is Keyboard kb && kb.escapeKey.wasPressedThisFrame)
+                if (devices[i] is Gamepad pad && pad.startButton.wasPressedThisFrame)
                 {
                     return true;
                 }
@@ -933,6 +1165,7 @@ namespace EndlessHallway.Cinematics
             {
                 Finish(true);
             }
+
             IsAnyIntroPlaying = false;
         }
 

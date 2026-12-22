@@ -33,7 +33,8 @@ namespace EndlessHallway.Anomalies
                 loopManager = FindFirstObjectByType<LoopManager>();
             }
 
-            loopManager?.SubmitDecision(decision, true);
+            // The player stays where they are: the next loop forms around them (no lobby teleport).
+            loopManager?.SubmitDecision(decision, false);
         }
     }
 }

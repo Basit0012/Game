@@ -36,6 +36,9 @@ namespace EndlessHallway.Anomalies
         [SerializeField] private float goOnThresholdZ = 61.8f;
         [SerializeField] private float goBackThresholdZ = 1.2f;
         [SerializeField] private bool enableMovementDecisionThresholds = true;
+        [Tooltip("Legacy: walking past the stair foot (Go On) or the corridor start (Go Back) submits a decision. " +
+                 "Off: Go On is the elevator ride (ElevatorLoopTransit) and Go Back is the plaque. Observation tracking still runs.")]
+        [SerializeField] private bool useWalkingDecisionLines = false;
         [SerializeField] private bool autoStartFirstLoop = true;
 
         private int _currentLoop = 1;
@@ -49,6 +52,9 @@ namespace EndlessHallway.Anomalies
         private Vector3 _lastTrackedPlayerPos;
         private bool _hasLastTrackedPos;
         private float _decisionCooldownRemaining;
+        private bool _hasFailureObserverAnchor;
+        private Vector3 _failureObserverPosition;
+        private Vector3 _failureObserverFacing;
 
         private bool _hasFourFingerBruise;
         private bool _isAtticReady;
@@ -67,6 +73,11 @@ namespace EndlessHallway.Anomalies
         public int TotalCorrectDecisions => _totalCorrectDecisions;
         public bool IsPlayerInCorridor => IsPositionInsideCorridor();
         public bool IsGameplayPaused => _isGameplayPaused;
+        public float CorridorMinZ => corridorMinZ;
+        public float CorridorMaxZ => corridorMaxZ;
+        public bool IsDecisionCoolingDown => _decisionCooldownRemaining > 0f;
+        public bool UsesWalkingDecisionLines => useWalkingDecisionLines;
+        public bool IsExploring => _loopState == LoopState.Exploring;
         public float ScareIntensityMultiplier => 1.0f + Mathf.Min(0.4f, _currentLoop * 0.04f);
 
         public LoopState CurrentLoopState => _loopState;
@@ -75,6 +86,12 @@ namespace EndlessHallway.Anomalies
         public bool HasFourFingerBruise => _hasFourFingerBruise;
         public bool IsAtticSequenceReady => _isAtticReady;
         public bool HasReachedObservationCheckpoint => _hasObservationCheckpoint;
+
+        /// <summary>
+        /// True only while Start() boots Loop 1 on its own, before the player has chosen New Game
+        /// or Continue. The save system ignores loop starts raised during this window.
+        /// </summary>
+        public bool IsAutoStartingFirstLoop { get; private set; }
 
         private void Awake()
         {
@@ -86,7 +103,15 @@ namespace EndlessHallway.Anomalies
             BindSceneIntegrations();
             if (autoStartFirstLoop && !_isLoopInitialized)
             {
-                StartNewGame();
+                IsAutoStartingFirstLoop = true;
+                try
+                {
+                    StartNewGame();
+                }
+                finally
+                {
+                    IsAutoStartingFirstLoop = false;
+                }
             }
         }
 
@@ -140,6 +165,58 @@ namespace EndlessHallway.Anomalies
             noticeboardPinSystem?.SetFailureNarrativeState(false, false);
             BeginLoop(1, forceNoAnomaly ?? true, forcedAnomalyId, false);
             OnNewGameStarted?.Invoke();
+        }
+
+        /// <summary>
+        /// Captures the current run as a loop-start checkpoint for the save system.
+        /// </summary>
+        public LoopProgressSnapshot CaptureProgress()
+        {
+            return new LoopProgressSnapshot
+            {
+                Loop = _currentLoop,
+                TotalFailures = _totalFailures,
+                RecentFailedLoops = _recentFailedLoops,
+                TotalCorrectDecisions = _totalCorrectDecisions,
+                FourFingerBruise = _hasFourFingerBruise,
+                TwelvePins = noticeboardPinSystem != null && noticeboardPinSystem.NarrativeExtraPinLocked,
+                SecondSubject = noticeboardPinSystem != null && noticeboardPinSystem.NarrativeSecondSubjectLocked,
+                AtticReady = _isAtticReady
+            };
+        }
+
+        /// <summary>
+        /// Rebuilds a saved checkpoint: restores counters and failure scars, then begins the saved
+        /// loop from the lobby. An attic-ready save re-opens the staircase instead of replaying Loop 8.
+        /// Does not raise OnNewGameStarted, so callers that need the finale reset must do it themselves.
+        /// </summary>
+        public void RestoreProgress(LoopProgressSnapshot snapshot)
+        {
+            _totalFailures = Mathf.Max(0, snapshot.TotalFailures);
+            _recentFailedLoops = Mathf.Max(0, snapshot.RecentFailedLoops);
+            _totalCorrectDecisions = Mathf.Max(0, snapshot.TotalCorrectDecisions);
+            _hasFourFingerBruise = snapshot.FourFingerBruise;
+            _lastDecision = LoopDecision.None;
+            _lastDecisionWasCorrect = false;
+            _decisionCooldownRemaining = 0f;
+            _isLoopInitialized = true;
+
+            anomalyManager?.DeactivateAndRestoreAll(true);
+            noticeboardPinSystem?.SetFailureNarrativeState(snapshot.TwelvePins, snapshot.SecondSubject);
+
+            if (snapshot.AtticReady)
+            {
+                BeginLoop(MaxLoops, true, null, true);
+                _loopState = LoopState.AtticReady;
+                _isAtticReady = true;
+                Debug.Log("[Loop] Checkpoint restored: Loop 8 cleared, the lift goes to the attic.");
+                OnFinalLoopCompleted();
+                return;
+            }
+
+            bool? forceNoAnomaly = snapshot.IsFreshRun ? true : (bool?)null;
+            BeginLoop(Mathf.Clamp(snapshot.Loop, 1, MaxLoops), forceNoAnomaly, null, true);
+            Debug.Log($"[Loop] Checkpoint restored: Loop {_currentLoop}, failures {_totalFailures}.");
         }
 
         /// <summary>
@@ -205,6 +282,7 @@ namespace EndlessHallway.Anomalies
             _lastDecision = decision;
 
             bool hasAnomaly = anomalyManager != null && anomalyManager.HasActiveAnomaly;
+            AnomalyId activeAnomaly = anomalyManager != null ? anomalyManager.ActiveAnomalyId : AnomalyId.None;
             bool correct = hasAnomaly ? decision == LoopDecision.GoBack : decision == LoopDecision.GoOn;
             _lastDecisionWasCorrect = correct;
 
@@ -220,8 +298,8 @@ namespace EndlessHallway.Anomalies
                 {
                     _loopState = LoopState.AtticReady;
                     _isAtticReady = true;
-                    Debug.Log("[Loop] Loop 8 cleared cleanly. Staircase to Attic awaits (Phase 6).");
-                    ShowDiegeticToast("The brass counter settles at 8. The attic stairs wait ahead.", 4.5f);
+                    Debug.Log("[Loop] Loop 8 cleared cleanly. The lift will take the player to the attic (Phase 6).");
+                    ShowDiegeticToast("The brass counter settles at 8. The lift will take you up to the attic.", 4.5f);
                     OnFinalLoopCompleted();
                     return true;
                 }
@@ -237,8 +315,29 @@ namespace EndlessHallway.Anomalies
             _totalFailures++;
             OnDecisionEvaluated?.Invoke(decision, false, _currentLoop);
 
+            // Tell the player what they missed (the anomaly was captured before it was cleared above).
+            LastMissHint = BuildMissHint(decision, activeAnomaly);
             ApplyFailureConsequences(repositionPlayer);
+            if (_missHintRoutine != null) StopCoroutine(_missHintRoutine);
+            if (isActiveAndEnabled && Application.isPlaying)
+            _missHintRoutine = StartCoroutine(ShowMissHintAfterStory(LastMissHint));
             return false;
+        }
+
+        /// <summary>
+        /// One-shot: where the Observer should appear if the next decision fails (e.g. outside the
+        /// elevator gate, instead of 9 m down the world z axis from a player standing in the cabin).
+        /// </summary>
+        public void SetFailureObserverAnchor(Vector3 position, Vector3 facing)
+        {
+            _hasFailureObserverAnchor = true;
+            _failureObserverPosition = position;
+            _failureObserverFacing = facing.sqrMagnitude > 0.001f ? facing.normalized : -Vector3.forward;
+        }
+
+        public void ClearFailureObserverAnchor()
+        {
+            _hasFailureObserverAnchor = false;
         }
 
         public void SetGameplayPaused(bool paused)
@@ -280,7 +379,7 @@ namespace EndlessHallway.Anomalies
                 lightingController?.TriggerBlackout(3.2f, true);
                 if (observerAI != null && playerRoot != null)
                 {
-                    observerAI.AppearAt(playerRoot.position + Vector3.forward * 9f, -Vector3.forward, ObserverState.Lowered, "LoopFailureMid");
+                    observerAI.AppearAt(FailureObserverPosition(9f), FailureObserverFacing(), ObserverState.Lowered, "LoopFailureMid");
                 }
                 ShowDiegeticToast("A four-finger bruise aches along your wrist.", 4.0f);
             }
@@ -295,7 +394,7 @@ namespace EndlessHallway.Anomalies
                 cameraHorrorController?.TriggerHallwayFoldPulse(1.5f);
                 if (observerAI != null && playerRoot != null)
                 {
-                    observerAI.AppearAt(playerRoot.position + Vector3.forward * 10f, -Vector3.forward, ObserverState.Watching, "LoopFailureFold");
+                    observerAI.AppearAt(FailureObserverPosition(10f), FailureObserverFacing(), ObserverState.Watching, "LoopFailureFold");
                     observerAI.TriggerFullChase(null);
                 }
                 ShowDiegeticToast("The hallway folds around you. Second subject: I. Hale.", 4.5f);
@@ -304,7 +403,18 @@ namespace EndlessHallway.Anomalies
             Debug.Log($"[Loop] Incorrect decision on Loop {failedFromLoop}. TotalFailures={_totalFailures}, Bruise={_hasFourFingerBruise}, Pins={(noticeboardPinSystem != null ? noticeboardPinSystem.ActivePinCount : 11)}");
             OnFailureConsequenceApplied?.Invoke(_totalFailures);
 
+            _hasFailureObserverAnchor = false;
             BeginLoop(1, null, null, repositionPlayer);
+        }
+
+        private Vector3 FailureObserverPosition(float aheadMeters)
+        {
+            return _hasFailureObserverAnchor ? _failureObserverPosition : playerRoot.position + Vector3.forward * aheadMeters;
+        }
+
+        private Vector3 FailureObserverFacing()
+        {
+            return _hasFailureObserverAnchor ? _failureObserverFacing : -Vector3.forward;
         }
 
         private void EvaluatePlayerMovementThresholds()
@@ -333,7 +443,7 @@ namespace EndlessHallway.Anomalies
                 _hasObservationCheckpoint = true;
             }
 
-            if (!_hasObservationCheckpoint)
+            if (!_hasObservationCheckpoint || !useWalkingDecisionLines)
             {
                 return;
             }
@@ -347,6 +457,10 @@ namespace EndlessHallway.Anomalies
                 SubmitDecision(LoopDecision.GoBack, true);
             }
         }
+
+        /// <summary>Where every loop puts the player in the lobby.</summary>
+        public Vector3 LoopStartPosition => loopStartPosition;
+        public Quaternion LoopStartRotation => Quaternion.Euler(loopStartEuler);
 
         private void ResetPlayerToLobbyStart()
         {
@@ -368,6 +482,55 @@ namespace EndlessHallway.Anomalies
             if (playerRoot == null) return false;
             float z = playerRoot.position.z;
             return z >= corridorMinZ && z <= corridorMaxZ;
+        }
+
+        /// <summary>The last "what you missed" line shown after a wrong decision.</summary>
+        public string LastMissHint { get; private set; }
+        private Coroutine _missHintRoutine;
+
+        private System.Collections.IEnumerator ShowMissHintAfterStory(string hint)
+        {
+            // Let the failure's story line (bruise, lights, fold) read first, then explain the mistake.
+            yield return new WaitForSeconds(4.6f);
+            ShowDiegeticToast(hint, 6.5f);
+            _missHintRoutine = null;
+        }
+
+        public static string BuildMissHint(LoopDecision decision, AnomalyId missed)
+        {
+            if (decision == LoopDecision.GoBack || missed == AnomalyId.None)
+            {
+                return "Nothing had changed. When the hallway is exactly the same, take the lift up.";
+            }
+            return "You missed it: " + DescribeAnomaly(missed) + ". If anything has changed, use the Go Back plaque by the corridor entrance.";
+        }
+
+        public static string DescribeAnomaly(AnomalyId id)
+        {
+            switch (id)
+            {
+                case AnomalyId.Anomaly01_PaintingEyes: return "the woman in the corridor painting was watching you";
+                case AnomalyId.Anomaly02_PaintingDisappearance: return "the painting of the woman with the lamp was gone";
+                case AnomalyId.Anomaly03_WrongPainting: return "the painting of the woman with the lamp had been swapped";
+                case AnomalyId.Anomaly04_ElevatorOpen: return "the elevator gate stood open";
+                case AnomalyId.Anomaly05_ElevatorLight: return "the elevator buttons glowed a sickly colour";
+                case AnomalyId.Anomaly06_OpenRoomDoor: return "the door of Room 212 stood open";
+                case AnomalyId.Anomaly07_WrongRoomNumber: return "Room 214's plaque read 241";
+                case AnomalyId.Anomaly08_DistantFigure: return "a figure stood far down the hallway";
+                case AnomalyId.Anomaly09_MovingChair: return "the lobby chair had moved into the corridor";
+                case AnomalyId.Anomaly10_MissingFurniture: return "the corridor console table was gone";
+                case AnomalyId.Anomaly11_WrongWallpaper: return "part of the corridor wall was stained with mould";
+                case AnomalyId.Anomaly12_BloodMark: return "a dark mark had appeared on the corridor wall";
+                case AnomalyId.Anomaly13_NoticeboardChange: return "a note on the lobby corkboard had changed";
+                case AnomalyId.Anomaly14_MissingPin: return "one of the 11 pins on the corkboard was missing";
+                case AnomalyId.Anomaly15_ExtraPin: return "a twelfth pin had appeared on the corkboard";
+                case AnomalyId.Anomaly16_Wheelchair: return "the wheelchair had moved";
+                case AnomalyId.Anomaly17_RollingCan: return "the tin can rolled across the floor";
+                case AnomalyId.Anomaly18_Blackout: return "the corridor lights failed";
+                case AnomalyId.Anomaly19_Arachnid: return "something scuttled across the wall";
+                case AnomalyId.Anomaly20_IncidentReportRewrite: return "the incident report had a new line";
+                default: return "something in the hallway had changed";
+            }
         }
 
         private void ShowDiegeticToast(string msg, float duration)

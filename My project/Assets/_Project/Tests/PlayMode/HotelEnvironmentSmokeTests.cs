@@ -73,8 +73,16 @@ namespace EndlessHallway.Tests.PlayMode
             Assert.That(elevator, Is.Not.Null, "InteractableElevator must exist.");
             Assert.That(elevator.IsOpen, Is.False);
             elevator.Interact();
-            yield return new WaitForSeconds(1.2f);
-            Assert.That(elevator.IsOpen, Is.True, "Elevator gate should open on Interact().");
+            // The call brings the cabin down the shaft first, then the gate slides open.
+            float waited = 0f;
+            float limit = elevator.ArrivalSeconds + elevator.DoorPhaseSeconds + 2f;
+            while (elevator.State != ElevatorState.Open && waited < limit)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            Assert.That(elevator.IsOpen, Is.True, "Elevator gate should open after the call.");
+            Assert.That(elevator.State, Is.EqualTo(ElevatorState.Open));
 
             cc.enabled = false;
             player.transform.position = new Vector3(-4.8f, 0.1f, -1.0f);

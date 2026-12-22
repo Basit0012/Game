@@ -69,6 +69,8 @@ namespace EndlessHallway.Anomalies
         public bool IsNoticeAltered => _isNoticeAltered;
         public bool IsIncidentReportRewritten => _isReportRewrittenAnomaly || _narrativeSecondSubjectLocked;
         public bool HasNarrativeFailureMarks => _narrativeExtraPinLocked || _narrativeSecondSubjectLocked;
+        public bool NarrativeExtraPinLocked => _narrativeExtraPinLocked;
+        public bool NarrativeSecondSubjectLocked => _narrativeSecondSubjectLocked;
         public int CurrentBrassLoopNumber => _currentBrassLoop;
 
         public event Action<int> OnPinCountChanged;

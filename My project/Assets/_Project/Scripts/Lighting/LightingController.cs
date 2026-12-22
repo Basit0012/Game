@@ -240,6 +240,8 @@ namespace EndlessHallway.Lighting
             {
                 Light l = lights[i];
                 if (l == null) continue;
+                // The hand-held torch runs its own on/off, battery and flicker logic.
+                if (l.GetComponentInParent<EndlessHallway.Player.PlayerFlashlight>() != null) continue;
 
                 LightFlickerController flicker = l.GetComponent<LightFlickerController>();
                 if (flicker == null)

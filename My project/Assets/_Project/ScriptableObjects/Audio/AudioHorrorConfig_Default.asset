@@ -50,8 +50,7 @@ MonoBehaviour:
   spatialMaxDistance: 26
   spatialRolloffMode: 0
   hotelAmbienceLoops:
-  - {fileID: 8300000, guid: f8d0117ccd8321e4c9944f58bdd499c7, type: 3}
-  - {fileID: 8300000, guid: 4a3abbf9efd5fd94da4c5e9e7db948d8, type: 3}
+  - {fileID: 8300000, guid: 79dbf380a53bb9e4484a41813e178efa, type: 3}
   ventilationHumLoops:
   - {fileID: 8300000, guid: 2d4b11524c65d244f9910513de15dd79, type: 3}
   - {fileID: 8300000, guid: c586b825f69e2f74aa5465a1d44d247e, type: 3}
@@ -64,7 +63,6 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 42aba1eab93b9d342993ca3edf0016da, type: 3}
   lobbyZoneLoops:
   - {fileID: 8300000, guid: 23b289c6d32bf9640a39b37a901e5fd6, type: 3}
-  - {fileID: 8300000, guid: 4a3abbf9efd5fd94da4c5e9e7db948d8, type: 3}
   corridorZoneLoops:
   - {fileID: 8300000, guid: cabd7e0f720607844aae6445a8f59b02, type: 3}
   - {fileID: 8300000, guid: d8b16a0a0d495ca418664d5d3854fcdd, type: 3}

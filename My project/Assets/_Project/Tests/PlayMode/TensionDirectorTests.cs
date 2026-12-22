@@ -377,7 +377,8 @@ namespace EndlessHallway.Tests.PlayMode
             // Verify overlay reflection check
             var eligibility = new List<EventEligibilityInfo>();
             sceneDirector.EvaluateAllEventEligibility(eligibility);
-            Assert.That(eligibility.Count, Is.EqualTo(8), "All 8 ScareEvent ScriptableObjects must be wired in Hotel_MarrowPoint.unity.");
+            Assert.That(sceneDirector.ConfiguredEvents.Count, Is.EqualTo(8), "All 8 ScareEvent ScriptableObjects must be wired in Hotel_MarrowPoint.unity.");
+            Assert.That(eligibility.Count, Is.GreaterThanOrEqualTo(8), "The overlay lists the scene's events plus the active chapter's horror-layer events.");
             Debug.Log($"[DirectorDemo] OverlayVisible={overlay.IsOverlayVisible} Dread={sceneDirector.CurrentDread:F1} Executed={executedCount}");
         }
     }

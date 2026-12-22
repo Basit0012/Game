@@ -30,6 +30,8 @@ namespace EndlessHallway.Player
 
         [Header("Mouse Look")]
         [SerializeField] private float lookSensitivity = 0.14f;
+        [Tooltip("0 = raw mouse. Higher values smooth the look slightly (seconds to settle); keep it small to avoid input lag.")]
+        [SerializeField, Range(0f, 0.08f)] private float lookSmoothing = 0f;
         [SerializeField] private float minPitch = -80f;
         [SerializeField] private float maxPitch = 80f;
 
@@ -38,6 +40,8 @@ namespace EndlessHallway.Player
         [SerializeField] private float sprintStepInterval = 0.34f;
         [SerializeField] private float crouchStepInterval = 0.72f;
         [SerializeField] private float bobAmplitude = 0.025f;
+        [Tooltip("How far the view dips when landing from a jump or a drop (metres).")]
+        [SerializeField] private float landingDip = 0.07f;
         [SerializeField] private AudioClip[] carpetClips;
         [SerializeField] private AudioClip[] woodClips;
         [SerializeField] private AudioClip[] stoneClips;
@@ -58,12 +62,59 @@ namespace EndlessHallway.Player
         private float _stepTimer;
         private float _bobPhase;
         private bool _pauseMenuHandlesEscape;
+        private float _eyeY;
+        private float _bobOffset;
+        private float _landOffset;
+        private bool _wasGrounded = true;
+        private float _airTime;
+        private Vector2 _smoothedLook;
+        private Vector2 _lookVelocity;
 
         public bool IsCrouching => _isCrouching;
         public bool IsSprinting { get; private set; }
         public bool MovementLocked { get; private set; }
         public bool ExternalPauseActive { get; private set; }
         public Transform CameraPivot => cameraPivot;
+
+        private float _lookSensitivityScale = 1f;
+        private bool _invertLookY;
+        private bool _headBobEnabled = true;
+
+        public float LookSensitivityScale => _lookSensitivityScale;
+        public bool InvertLookY => _invertLookY;
+        public bool HeadBobEnabled => _headBobEnabled;
+
+        /// <summary>
+        /// Player preferences from the settings screen. The scale multiplies the authored
+        /// <see cref="LookSensitivity"/>, so tuning the controller and the player's choice stay separate.
+        /// </summary>
+        public void ApplyLookPreferences(float sensitivityScale, bool invertY, bool headBob)
+        {
+            _lookSensitivityScale = Mathf.Clamp(sensitivityScale, 0.05f, 5f);
+            _invertLookY = invertY;
+            _headBobEnabled = headBob;
+        }
+
+        /// <summary>Mouse-look sensitivity (degrees per mouse count). Clamped to a sane range.</summary>
+        public float LookSensitivity
+        {
+            get => lookSensitivity;
+            set => lookSensitivity = Mathf.Clamp(value, 0.01f, 1f);
+        }
+
+        /// <summary>Current view pitch in degrees (negative looks up).</summary>
+        public float Pitch => _pitch;
+        /// <summary>Horizontal velocity in world space from the last move (m/s).</summary>
+        public Vector3 HorizontalVelocity { get; private set; }
+        /// <summary>Movement input in local space (x strafe, y forward), zero while locked.</summary>
+        public Vector2 MoveInput { get; private set; }
+        public bool IsGrounded => _controller != null && _controller.isGrounded;
+        public float WalkSpeed => walkSpeed;
+        public float SprintSpeed => sprintSpeed;
+        /// <summary>Raised once when the player touches down after being airborne; the value is the fall speed (m/s).</summary>
+        public event System.Action<float> Landed;
+        /// <summary>Raised when a jump starts.</summary>
+        public event System.Action Jumped;
 
         private void Awake()
         {
@@ -112,6 +163,7 @@ namespace EndlessHallway.Player
             {
                 LockCursor(true);
             }
+            _eyeY = standingEyeY;
             if (cameraPivot != null)
             {
                 Vector3 lp = cameraPivot.localPosition;
@@ -132,6 +184,7 @@ namespace EndlessHallway.Player
             HandleLook();
             HandleCrouch(dt);
             HandleMovement(dt);
+            ApplyEyeHeight(dt);
         }
 
         private void HandleCursorToggle()
@@ -178,8 +231,15 @@ namespace EndlessHallway.Player
             }
 
             Vector2 lookDelta = ReadLookInput();
-            transform.Rotate(Vector3.up, lookDelta.x * lookSensitivity);
-            _pitch = Mathf.Clamp(_pitch - lookDelta.y * lookSensitivity, minPitch, maxPitch);
+            if (lookSmoothing > 0.0001f)
+            {
+                _smoothedLook = Vector2.SmoothDamp(_smoothedLook, lookDelta, ref _lookVelocity, lookSmoothing, Mathf.Infinity, Time.unscaledDeltaTime);
+                lookDelta = _smoothedLook;
+            }
+            float sensitivity = lookSensitivity * _lookSensitivityScale;
+            float pitchSign = _invertLookY ? -1f : 1f;
+            transform.Rotate(Vector3.up, lookDelta.x * sensitivity);
+            _pitch = Mathf.Clamp(_pitch - lookDelta.y * sensitivity * pitchSign, minPitch, maxPitch);
             cameraPivot.localRotation = Quaternion.Euler(_pitch, 0f, 0f);
         }
 
@@ -204,6 +264,8 @@ namespace EndlessHallway.Player
             transform.position = position;
             transform.rotation = rotation;
             _verticalVelocity = 0f;
+            _landOffset = 0f;
+            _wasGrounded = true;
 
             if (resetLook)
             {
@@ -238,13 +300,23 @@ namespace EndlessHallway.Player
             _controller.height = Mathf.Lerp(_controller.height, targetHeight, dt * crouchTransitionSpeed);
             _controller.center = new Vector3(0f, _controller.height * 0.5f, 0f);
 
-            if (cameraPivot != null)
+            // Eye height eases between standing and crouching whether or not the player is moving.
+            float targetEye = _isCrouching ? crouchEyeY : standingEyeY;
+            if (_eyeY <= 0f) _eyeY = standingEyeY;
+            _eyeY = Mathf.Lerp(_eyeY, targetEye, dt * crouchTransitionSpeed);
+        }
+
+        private void ApplyEyeHeight(float dt)
+        {
+            // Landing dip springs back over roughly a quarter second.
+            _landOffset = Mathf.Lerp(_landOffset, 0f, dt * 9f);
+            if (cameraPivot == null)
             {
-                float targetEye = _isCrouching ? crouchEyeY : standingEyeY;
-                Vector3 lp = cameraPivot.localPosition;
-                lp.y = Mathf.Lerp(lp.y, targetEye, dt * crouchTransitionSpeed);
-                cameraPivot.localPosition = lp;
+                return;
             }
+            Vector3 lp = cameraPivot.localPosition;
+            lp.y = _eyeY + _bobOffset - _landOffset;
+            cameraPivot.localPosition = lp;
         }
 
         private bool CanStandUp()
@@ -278,12 +350,26 @@ namespace EndlessHallway.Player
                 if (!MovementLocked && ReadJumpPressed())
                 {
                     _verticalVelocity = Mathf.Sqrt(Mathf.Max(0.1f, jumpHeight) * -2f * gravity);
+                    Jumped?.Invoke();
                 }
             }
+            float fallSpeed = -_verticalVelocity;
             _verticalVelocity += gravity * dt;
 
             Vector3 velocity = moveDir * speed + Vector3.up * _verticalVelocity;
             _controller.Move(velocity * dt);
+            MoveInput = moveInput;
+            HorizontalVelocity = moveDir * speed;
+
+            bool grounded = _controller.isGrounded;
+            _airTime = grounded ? 0f : _airTime + dt;
+            if (grounded && !_wasGrounded && fallSpeed > 2.5f)
+            {
+                _landOffset = Mathf.Clamp(landingDip * (fallSpeed / 6f), 0f, landingDip * 1.6f);
+                Landed?.Invoke(fallSpeed);
+            }
+            // Short steps off a stair edge are not a fall.
+            _wasGrounded = grounded || (_wasGrounded && _airTime < 0.12f);
 
             UpdateFootstepsAndBob(moveDir.magnitude, dt);
         }
@@ -345,6 +431,7 @@ namespace EndlessHallway.Player
             if (!_controller.isGrounded || horizontalInputMag < 0.1f)
             {
                 _stepTimer = 0.12f;
+                _bobOffset = Mathf.Lerp(_bobOffset, 0f, dt * 8f);
                 return;
             }
 
@@ -352,13 +439,10 @@ namespace EndlessHallway.Player
             _stepTimer -= dt;
             _bobPhase += dt / interval * Mathf.PI * 2f;
 
-            if (cameraPivot != null)
-            {
-                float baseEye = _isCrouching ? crouchEyeY : standingEyeY;
-                Vector3 lp = cameraPivot.localPosition;
-                lp.y = baseEye + Mathf.Sin(_bobPhase) * bobAmplitude * (IsSprinting ? 1.4f : 1f);
-                cameraPivot.localPosition = lp;
-            }
+            float targetBob = _headBobEnabled
+                ? Mathf.Sin(_bobPhase) * bobAmplitude * (IsSprinting ? 1.4f : (_isCrouching ? 0.6f : 1f))
+                : 0f;
+            _bobOffset = Mathf.Lerp(_bobOffset, targetBob, Mathf.Clamp01(dt * 20f));
 
             if (_stepTimer <= 0f)
             {

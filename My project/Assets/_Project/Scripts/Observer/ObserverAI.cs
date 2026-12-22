@@ -308,7 +308,8 @@ namespace EndlessHallway.Observer
                 return false;
             }
 
-            if (_currentState == ObserverState.Dormant)
+            bool wasDormant = _currentState == ObserverState.Dormant;
+            if (wasDormant)
             {
                 if (!TrySelectAndTeleportToValidPattern(out _, out Vector3 snappedPosition))
                 {
@@ -324,7 +325,21 @@ namespace EndlessHallway.Observer
                 }
             }
 
-            return TryEnterChase("DirectorFullChase", true);
+            if (!TryEnterChase("DirectorFullChase", true))
+            {
+                return false;
+            }
+
+            if (wasDormant)
+            {
+                // Dormant hides the body, so a chase that starts from it has to show it again.
+                SetBodyRenderersEnabled(true);
+                SetDissolveAmount(0f);
+                SetPhysicalColliderEnabled(true);
+                SetAtticFaceRevealVisible(false);
+            }
+
+            return true;
         }
 
         public bool RequestDisappearance()
@@ -540,8 +555,9 @@ namespace EndlessHallway.Observer
             if (_slowTurnTimer <= 0f)
             {
                 _slowTurnTimer = config.WatchingSlowTurnIntervalSeconds;
+                // The head tilt is procedural (ApplyProceduralHeadPosture) over the idle body; the old 180-degree
+                // walking-turn clip spun the whole body round and snapped it back, which read as a glitch.
                 _headTiltTimer = config.WatchingSlowTurnDurationSeconds;
-                TriggerAnimatorTrigger(AnimSlowTurn);
                 SetAnimatorBool(AnimHeadTilt, true);
             }
 
@@ -599,15 +615,12 @@ namespace EndlessHallway.Observer
                 return;
             }
 
-            if (_isVisibleToPlayer)
+            if (_isVisibleToPlayer || playerTransform == null)
             {
+                // Frozen while watched: stand still in the idle pose instead of walking on the spot.
                 StopMotionImmediate();
-                return;
-            }
-
-            if (playerTransform == null)
-            {
-                StopMotionImmediate();
+                SetAnimatorBool(AnimStalk, false);
+                SetAnimatorBool(AnimIdle, true);
                 return;
             }
 
@@ -1048,6 +1061,17 @@ namespace EndlessHallway.Observer
             autoRunInUpdate = true;
             SetAtticFinaleFaceReveal(false);
             SetAtticFinaleWalkAnimation(false);
+            ApplyDormantVisualsAndPhysics();
+        }
+
+        /// <summary>
+        /// Ends a scripted appearance (the opening cinematic's glimpse): hidden, Dormant, and back
+        /// under the normal AI loop.
+        /// </summary>
+        public void EndScriptedAppearance()
+        {
+            ReleaseAtticFinaleControl();
+            TransitionTo(ObserverState.Dormant, "ScriptedAppearanceEnded");
             ApplyDormantVisualsAndPhysics();
         }
 

@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14756dda73c28294e9ef3d95e969af81, type: 3}
+  m_Name: AUD_DoorSlam
+  m_EditorClassIdentifier: EndlessHallway.Runtime::EndlessHallway.Horror.AudioEventDefinition
+  eventId: AUD_DoorSlam
+  clips:
+  - {fileID: 8300000, guid: 58683c2dab9f2e040a3387a31e093951, type: 3}
+  - {fileID: 8300000, guid: 06dde0eb3bd6cf94f86378ec9ce6a5b2, type: 3}
+  route: 1
+  spatialBlend: 1
+  minDistance: 2
+  maxDistance: 35
+  rolloff: 0
+  dopplerLevel: 0
+  spread: 0
+  volumeRange: {x: 0.9, y: 1}
+  pitchRange: {x: 0.96, y: 1.04}
+  loop: 0
+  fadeInSeconds: 0
+  cooldownSeconds: 0
+  priority: 64

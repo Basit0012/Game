@@ -215,6 +215,10 @@ namespace EndlessHallway.Finale
 
             finaleManager?.CompleteEpilogueAndRestartLoop();
             finaleUI?.SetFadeImmediate(1f);
+            while (OutroSequence.IsAnyOutroPlaying)
+            {
+                yield return null;
+            }
             yield return new WaitForSeconds(0.2f);
             finaleUI?.FadeFromBlack(returnRevealSeconds);
             playerController?.SetMovementLocked(false);

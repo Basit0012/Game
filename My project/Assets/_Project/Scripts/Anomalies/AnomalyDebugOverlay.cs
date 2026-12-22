@@ -94,11 +94,11 @@ namespace EndlessHallway.Anomalies
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Submit GO BACK"))
                 {
-                    loopManager.SubmitDecision(LoopDecision.GoBack, true);
+                    loopManager.SubmitDecision(LoopDecision.GoBack, false);
                 }
                 if (GUILayout.Button("Submit GO ON"))
                 {
-                    loopManager.SubmitDecision(LoopDecision.GoOn, true);
+                    loopManager.SubmitDecision(LoopDecision.GoOn, false);
                 }
                 GUILayout.EndHorizontal();
 

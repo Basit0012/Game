@@ -496,17 +496,15 @@ namespace EndlessHallway.Editor
                 brassMat,
                 LoopDecision.GoBack,
                 loopManager,
-                "Go Back (Return to Start)");
+                "Go Back (Something has changed)");
 
-            BuildSinglePlaque(
-                propsRoot.transform,
-                "DecisionPlaque_GoOn",
-                new Vector3(1.62f, 1.42f, 61.96f),
-                new Vector3(0.42f, 0.24f, 0.03f),
-                brassMat,
-                LoopDecision.GoOn,
-                loopManager,
-                "Go On (Continue Ahead)");
+            // Go On is the lobby elevator ride (ElevatorLoopTransit). The staircase is scenery, so the
+            // old Go On plaque at the stair foot is removed if an older scene still has it.
+            Transform oldGoOn = propsRoot.transform.Find("DecisionPlaque_GoOn");
+            if (oldGoOn != null)
+            {
+                Object.DestroyImmediate(oldGoOn.gameObject);
+            }
         }
 
         private static void BuildSinglePlaque(

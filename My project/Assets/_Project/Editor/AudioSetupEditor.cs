@@ -61,9 +61,8 @@ namespace EndlessHallway.Editor
             AssetDatabase.CreateAsset(cfg, ConfigPath);
 
             cfg.AssignAllClipPools(
-                hotelAmbience: LoadClips(
-                    $"{AudioRoot}/Ambience/Ambient_Horror/ambient_horror_0.ogg",
-                    $"{AudioRoot}/Ambience/Ambient_Horror/ambient_horror.wav"),
+                // A quiet room tone, not music: the looping horror music track wore on players.
+                hotelAmbience: LoadClips("Assets/HorrorAssets/Audio/Ambient/RoomTone_Dark_Loop_01.wav"),
                 ventHum: LoadClips(
                     $"{AudioRoot}/Ambience/Kenney_SciFi_Sounds/Audio/spaceEngineLow_000.ogg",
                     $"{AudioRoot}/Ambience/Kenney_SciFi_Sounds/Audio/engineCircular_000.ogg",
@@ -75,8 +74,7 @@ namespace EndlessHallway.Editor
                     $"{AudioRoot}/Horror/Kenney_Impact_Sounds/Audio/impactWood_heavy_000.ogg",
                     $"{AudioRoot}/Ambience/OGA_Wind/wind1.wav"),
                 lobbyZone: LoadClips(
-                    $"{AudioRoot}/Horror/OGA_Sound_Effects_Pack/Ambience/loopable-ticking-clock.wav",
-                    $"{AudioRoot}/Ambience/Ambient_Horror/ambient_horror.wav"),
+                    $"{AudioRoot}/Horror/OGA_Sound_Effects_Pack/Ambience/loopable-ticking-clock.wav"),
                 corridorZone: LoadClips(
                     $"{AudioRoot}/Ambience/Kenney_SciFi_Sounds/Audio/engineCircular_001.ogg",
                     $"{AudioRoot}/Ambience/OGA_Ghostly_Humming/ghostly_humming.ogg"),
