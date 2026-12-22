@@ -2,7 +2,9 @@
 
 A first-person psychological horror game made in Unity 6 and C#. You walk the same hotel corridor eight times. Each time, the building may have changed one thing.
 
-![Marrow Point Residences in the rain](docs/screenshots/exterior.png)
+[![The Observer charging down the hotel corridor](docs/the-endless-hallway.gif)](docs/the-endless-hallway-gameplay.mp4)
+
+**[Watch the 55-second gameplay video](docs/the-endless-hallway-gameplay.mp4)**. A script plays this run, and the Observer's scares are triggered on cue so they fit in a short clip.
 
 ## How it plays
 
@@ -14,6 +16,8 @@ Daniel Reyes returns to Marrow Point Residences, fifty years after the night he 
 A wrong choice sends you back to Loop 1, and the game tells you what you missed. Clear all eight loops to reach the attic and one of two endings.
 
 You're also being followed. The Observer vanishes when you look straight at it.
+
+![Marrow Point Residences in the rain](docs/screenshots/exterior.png)
 
 | | |
 |---|---|
@@ -78,7 +82,7 @@ To run them, open **Window > General > Test Runner**, choose **PlayMode** and se
 
 ## Status
 
-In development. The full story, from the opening to both endings, is implemented. Next steps are a downloadable build, a gameplay video and in-game credits.
+In development. The full story, from the opening to both endings, is implemented. Next steps are a downloadable build and in-game credits.
 
 ## Credits
 

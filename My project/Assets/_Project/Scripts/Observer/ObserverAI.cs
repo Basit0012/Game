@@ -308,7 +308,8 @@ namespace EndlessHallway.Observer
                 return false;
             }
 
-            if (_currentState == ObserverState.Dormant)
+            bool wasDormant = _currentState == ObserverState.Dormant;
+            if (wasDormant)
             {
                 if (!TrySelectAndTeleportToValidPattern(out _, out Vector3 snappedPosition))
                 {
@@ -324,7 +325,21 @@ namespace EndlessHallway.Observer
                 }
             }
 
-            return TryEnterChase("DirectorFullChase", true);
+            if (!TryEnterChase("DirectorFullChase", true))
+            {
+                return false;
+            }
+
+            if (wasDormant)
+            {
+                // Dormant hides the body, so a chase that starts from it has to show it again.
+                SetBodyRenderersEnabled(true);
+                SetDissolveAmount(0f);
+                SetPhysicalColliderEnabled(true);
+                SetAtticFaceRevealVisible(false);
+            }
+
+            return true;
         }
 
         public bool RequestDisappearance()

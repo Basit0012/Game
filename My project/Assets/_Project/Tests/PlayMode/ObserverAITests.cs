@@ -474,6 +474,20 @@ namespace EndlessHallway.Tests.PlayMode
             sceneObs.RequestDisappearance();
             yield return new WaitForSeconds(0.25f);
             Assert.AreEqual(ObserverState.Vanish, sceneObs.CurrentState);
+
+            // A chase that starts while the Observer is hidden must show its body again.
+            sceneObs.StepObserver(2f);
+            Assert.AreEqual(ObserverState.Dormant, sceneObs.CurrentState);
+            sceneObs.StepObserver(60f);
+            sceneObs.SetManualLoopAndDreadOverrides(4, 60f, null);
+            Assert.IsTrue(sceneObs.TriggerFullChase(null), "A chase must be able to start from Dormant.");
+            bool bodyVisible = false;
+            foreach (SkinnedMeshRenderer body in sceneObs.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                bodyVisible |= body.enabled && body.gameObject.activeInHierarchy;
+            }
+            Assert.IsTrue(bodyVisible, "The Observer must be visible while it chases.");
+            sceneObs.RequestDisappearance();
         }
 
         [UnityTest]
